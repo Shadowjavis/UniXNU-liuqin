@@ -29,6 +29,10 @@ extern "C" uint64_t (*native_adreno_vm_now_us)(void);
 extern "C" void native_adreno_gpu_interrupt(uint32_t status);
 extern "C" IOReturn armcpu_spi_attach(uint32_t, bool, void (*)(void *), void *, uint32_t *, uint64_t *);
 extern "C" int get_preemption_level(void);
+extern "C" void native_liuqin_scm_lock(void);
+extern "C" void native_liuqin_scm_unlock(void);
+extern "C" void native_liuqin_pas_lock(void);
+extern "C" void native_liuqin_pas_unlock(void);
 
 namespace {
 /* SM8475 DT gfx3d_user: SID 0 / mask 0x400; gfx3d_lpac: SID 1 / mask 0x400.
@@ -233,38 +237,48 @@ static int scm4(uint32_t fn, uint32_t info, uint64_t p0, uint64_t p1, uint64_t p
 {
     if (!gpu || !gpu->scm_lock) return 1;
     IOLockLock(gpu->scm_lock);
-    uint64_t first = fn, a6 = 0;
     const uint64_t begin = now(nullptr);
-    unsigned busy = 0;
     int rc = 1;
-    for (unsigned resumes = 0; resumes < 10000 && now(nullptr) - begin < 1000000;) {
-        register uint64_t x0 __asm__("x0") = first;
-        register uint64_t x1 __asm__("x1") = info;
-        register uint64_t x2 __asm__("x2") = p0;
-        register uint64_t x3 __asm__("x3") = p1;
-        register uint64_t x4 __asm__("x4") = p2;
-        register uint64_t x5 __asm__("x5") = p3;
-        register uint64_t x6 __asm__("x6") = a6;
-        register uint64_t x7 __asm__("x7") = 0;
-        __asm__ volatile("smc #0"
-            : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4), "+r"(x5), "+r"(x6), "+r"(x7)
-            :
-            : "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "memory");
-        if (x0 == 1) {
-            first = (fn & 0x40000000u) ? 0xc2000001u : 0x82000001u;
-            a6 = x6;
-            ++resumes;
+    for (unsigned busy = 0; busy < 200 && now(nullptr) - begin < 10000000ULL; ++busy) {
+        native_liuqin_scm_lock();
+        uint64_t first = fn, a6 = 0;
+        int64_t out_x0 = -1;
+        int64_t out_x1 = 0;
+        unsigned resumes = 0;
+        for (; resumes < 100000 && now(nullptr) - begin < 10000000ULL;) {
+            register uint64_t x0 __asm__("x0") = first;
+            register uint64_t x1 __asm__("x1") = info;
+            register uint64_t x2 __asm__("x2") = p0;
+            register uint64_t x3 __asm__("x3") = p1;
+            register uint64_t x4 __asm__("x4") = p2;
+            register uint64_t x5 __asm__("x5") = p3;
+            register uint64_t x6 __asm__("x6") = a6;
+            register uint64_t x7 __asm__("x7") = 0;
+            __asm__ volatile("smc #0"
+                : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3), "+r"(x4), "+r"(x5), "+r"(x6), "+r"(x7)
+                :
+                : "x8", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16", "x17", "memory");
+            out_x0 = int64_t(x0);
+            out_x1 = int64_t(x1);
+            if (x0 == 1) {
+                /* Exact Qualcomm SMCCC QCOM_SCM_INTERRUPTED resume: x0 = 1, x6 = session. */
+                first = 1;
+                a6 = x6;
+                ++resumes;
+                continue;
+            }
+            break;
+        }
+        native_liuqin_scm_unlock();
+        if (out_x0 == -12) {
+            IOSleep(30);
             continue;
         }
-        if ((int64_t(x0) == -2 || int64_t(x0) == -12) && ++busy < 100) {
-            first = fn;
-            a6 = 0;
-            IOSleep(1);
-            continue;
+        if (out_x0 != 1) {
+            *transport = int32_t(out_x0);
+            *result = out_x1;
+            rc = 0;
         }
-        *transport = int32_t(x0);
-        *result = int64_t(x1);
-        rc = 0;
         break;
     }
     IOLockUnlock(gpu->scm_lock);
@@ -338,7 +352,9 @@ static bool authorize()
     };
     PongZapOps ops = {nullptr, 64, zap_ready, zap_publish, scm};
     PongZapResult r = {};
+    native_liuqin_pas_lock();
     const auto status = PongAdrenoStartZap(&ops, &c, &gpu->zap, &r);
+    native_liuqin_pas_unlock();
     note("PAS13 ZAP auth", status, (uint64_t(r.phase) << 32) | uint32_t(r.transport), uint64_t(r.secure_result));
     return status == PongZapSuccess;
 }

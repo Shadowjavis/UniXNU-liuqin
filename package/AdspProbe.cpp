@@ -261,10 +261,16 @@ int vote(uint32_t lcx, uint32_t lmx) {
 }
 
 // ---- secure world calls ----
+extern "C" void native_liuqin_scm_lock(void);
+extern "C" void native_liuqin_scm_unlock(void);
+extern "C" void native_liuqin_pas_lock(void);
+extern "C" void native_liuqin_pas_unlock(void);
+
 struct ScmResult {int64_t x0; uint64_t x1;};
 ScmResult scm(uint32_t command, uint32_t arginfo, uint64_t a, uint64_t b, uint64_t c) {
     ScmResult result = {-1, 0};
-    for (unsigned busy = 0; busy < 20; ++busy) {
+    for (unsigned busy = 0; busy < 200; ++busy) {
+        native_liuqin_scm_lock();
         uint64_t function = qcom_scm_fn(QCOM_SCM_SVC_PIL, command), session = 0;
         unsigned resumes = 0;
         for (;;) {
@@ -277,6 +283,7 @@ ScmResult scm(uint32_t command, uint32_t arginfo, uint64_t a, uint64_t b, uint64
             function = QCOM_SCM_INTERRUPTED;  // resume the interrupted call in its session
             session = x6;
         }
+        native_liuqin_scm_unlock();
         if (result.x0 != QCOM_SCM_V2_EBUSY) break;
         IOSleep(30);
     }
@@ -570,14 +577,18 @@ bool start() {
 
     // SM8475 cape-adsp-pas loads only PAS1 adsp (no separate PAS36 adsp_dtb).
     stage(StDtb);
+    native_liuqin_pas_lock();
     if ((rc = authenticateHeader(adsp, kPasAdsp, kAdspBase)) || (rc = loadSegments(adsp, kAdspBase, kAdspSize))) {
+        native_liuqin_pas_unlock();
         fail(StLoaded, rc); shutdownDsp(false, false); vote(0, 0); release(dtb); release(adsp); return false;
     }
     stage(StLoaded);
     const uint64_t began = mach_absolute_time();
     if (!scmOk(scm(QCOM_SCM_PAS_AUTH_AND_RESET, qcom_scm_args(1, 0, 0, 0), kPasAdsp, 0, 0))) {
+        native_liuqin_pas_unlock();
         fail(StStarted, -3); shutdownDsp(false, false); vote(0, 0); release(dtb); release(adsp); return false;
     }
+    native_liuqin_pas_unlock();
     stage(StStarted);
     const bool ready = waitUntil(5000, [] {return (gSlave & (kReady | kFatal)) != 0;});
     uint64_t ns = 0;

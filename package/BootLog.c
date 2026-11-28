@@ -62,7 +62,14 @@ extern volatile uint64_t native_legacy_copy_last __attribute__((weak_import));
 extern volatile uint64_t native_legacy_copy_max __attribute__((weak_import));
 extern volatile uint32_t native_ufs_dpu_state __attribute__((weak_import));
 extern volatile uint32_t native_ufs_dpu_check[8] __attribute__((weak_import));
+extern volatile uint32_t native_ufs_dpu_smmu[24] __attribute__((weak_import));
+extern volatile uint32_t native_dpu_stats[20] __attribute__((weak_import));
+extern volatile uint32_t native_dpu_pipes[54] __attribute__((weak_import));
 extern volatile uint32_t armcpu_smp_running __attribute__((weak_import));
+extern volatile uint64_t armcpu_ipi_sent __attribute__((weak_import));
+extern volatile uint64_t armcpu_ipi_interrupts __attribute__((weak_import));
+extern volatile uint32_t armcpu_gic_boot[8] __attribute__((weak_import));
+extern volatile uint32_t armcpu_core_sgi[8] __attribute__((weak_import));
 extern char native_cpufreq_row[120] __attribute__((weak_import));
 extern volatile uint32_t native_touch_stage_done __attribute__((weak_import));
 extern volatile uint32_t native_touch_frames __attribute__((weak_import));
@@ -71,6 +78,7 @@ extern volatile int32_t native_backlight_stats[16] __attribute__((weak_import));
 extern volatile uint32_t native_usb_stats[54] __attribute__((weak_import));
 extern volatile int32_t native_adsp_stats[16] __attribute__((weak_import));
 extern volatile int32_t native_battery_stats[16] __attribute__((weak_import));
+extern volatile int32_t native_battery_raw[10] __attribute__((weak_import));
 extern volatile uint32_t native_board_clock[16] __attribute__((weak_import));
 extern char native_iokit_busy_text[4][192] __attribute__((weak_import));
 
@@ -327,6 +335,55 @@ static size_t compose_slot(char *out, size_t cap, uint32_t slot, unsigned now, c
              &native_board_clock ? native_board_clock[0] : 0u,
              &native_board_clock ? native_board_clock[7] : 0u);
     at = put_line(out, at, cap, row);
+
+    if (&native_dpu_stats && native_dpu_stats[0]) {
+        const uint32_t frames = native_dpu_stats[6] - native_dpu_stats[5];
+        const uint32_t us = native_dpu_stats[18], period = native_dpu_stats[19];
+        const uint32_t hz = us ? (uint32_t)((uint64_t)frames * 1000000ULL / us) : 0;
+        const uint32_t phz = period ? (1000000u / period) : 0;
+        snprintf(row, sizeof row,
+                 "[dpu hw] st=%u ver=0x%x frames=%u/%uus(%uHz) per=%uus(%uHz) vig0=%x/%x/%x vig1=%x/%x/%x ctl0=%x/%x/%x",
+                 native_dpu_stats[0], native_dpu_stats[1], frames, us, hz, period, phz,
+                 &native_dpu_pipes ? native_dpu_pipes[0] : 0u,
+                 &native_dpu_pipes ? native_dpu_pipes[1] : 0u,
+                 &native_dpu_pipes ? native_dpu_pipes[2] : 0u,
+                 &native_dpu_pipes ? native_dpu_pipes[4] : 0u,
+                 &native_dpu_pipes ? native_dpu_pipes[5] : 0u,
+                 &native_dpu_pipes ? native_dpu_pipes[6] : 0u,
+                 &native_dpu_pipes ? native_dpu_pipes[42] : 0u,
+                 &native_dpu_pipes ? native_dpu_pipes[43] : 0u,
+                 &native_dpu_pipes ? native_dpu_pipes[44] : 0u);
+        at = put_line(out, at, cap, row);
+    }
+
+    if (&native_ufs_dpu_smmu && native_ufs_dpu_smmu[0]) {
+        const volatile uint32_t *u = native_ufs_dpu_smmu;
+        snprintf(row, sizeof row,
+                 "[dpu smmu] hdr=0x%x scr0=0x%x id0=0x%x id1=0x%x s0=0x%x/%x/%x/cb=%x/sc=%x s2=0x%x/%x/%x",
+                 u[0], u[1], u[2], u[3], u[4], u[5], u[6], u[7], u[9], u[13], u[14], u[15]);
+        at = put_line(out, at, cap, row);
+    }
+
+    snprintf(row, sizeof row,
+             "[cpu] %.119s | ipi=%llu/%llu typer=0x%x sgi=%u,%u,%u,%u,%u,%u,%u,%u",
+             &native_cpufreq_row ? native_cpufreq_row : "",
+             (unsigned long long)(&armcpu_ipi_sent ? armcpu_ipi_sent : 0ULL),
+             (unsigned long long)(&armcpu_ipi_interrupts ? armcpu_ipi_interrupts : 0ULL),
+             &armcpu_gic_boot ? armcpu_gic_boot[3] : 0u,
+             &armcpu_core_sgi ? armcpu_core_sgi[0] : 0u, &armcpu_core_sgi ? armcpu_core_sgi[1] : 0u,
+             &armcpu_core_sgi ? armcpu_core_sgi[2] : 0u, &armcpu_core_sgi ? armcpu_core_sgi[3] : 0u,
+             &armcpu_core_sgi ? armcpu_core_sgi[4] : 0u, &armcpu_core_sgi ? armcpu_core_sgi[5] : 0u,
+             &armcpu_core_sgi ? armcpu_core_sgi[6] : 0u, &armcpu_core_sgi ? armcpu_core_sgi[7] : 0u);
+    at = put_line(out, at, cap, row);
+
+    if (&native_battery_raw && native_battery_raw[7]) {
+        snprintf(row, sizeof row,
+                 "[bat raw] cap=%d g1=%d/%d g2=%d/%d temp=%d ua=%d valid=0x%x",
+                 native_battery_raw[0], native_battery_raw[1], native_battery_raw[2],
+                 native_battery_raw[3], native_battery_raw[4], native_battery_raw[5],
+                 native_battery_raw[6], (uint32_t)native_battery_raw[7]);
+        at = put_line(out, at, cap, row);
+    }
 
     if (&native_iokit_busy_text && native_iokit_busy_text[0][0]) {
         snprintf(row, sizeof row, "[iokit] %.190s", native_iokit_busy_text[0]);

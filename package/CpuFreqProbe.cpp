@@ -178,8 +178,8 @@ void refreshRow() {
     }
 }
 
-// Mode 4: the governor (see the header).
-constexpr int kCpuDomain[] = {0, 0, 0, 1, 1, 1, 1, 2};
+// Mode 4: the governor (SM8475: 4x A510 cpus 0-3, 3x A710 cpus 4-6, 1x X2 cpu 7).
+constexpr int kCpuDomain[] = {0, 0, 0, 0, 1, 1, 1, 2};
 constexpr unsigned kCpus = sizeof kCpuDomain / sizeof kCpuDomain[0];
 struct Levels {
     unsigned count;
@@ -379,7 +379,7 @@ extern "C" void sheng_cpufreq_probe(void) {
     if (!gLock) return;
     native_cpufreq_stage = 1;
     gCapKHz = capMHz * 1000;
-    unsigned l3Enable = 0;
+    unsigned l3Enable = 1;
     PE_parse_boot_argn("cpufreq-l3", &l3Enable, sizeof(l3Enable));
     for (unsigned d = 0; d < 3; ++d) mapWindow(gDomain[d], kDomainBase[d]);
     if (mode >= 3 && l3Enable == 1) mapWindow(gL3, kL3Base);

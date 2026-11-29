@@ -171,20 +171,26 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
 
     pinned = out / 'pinned'
     pinned.mkdir(exist_ok=True)
-    inputs = {
-        'linux/kconfig.h': 'linux/kconfig.h',
-        'linux/mhi.h': 'linux/mhi.h',
-        'linux/ieee80211.h': 'linux/ieee80211.h',
-        'linux/soc/qcom/qmi.h': 'linux/soc/qcom/qmi.h',
-        'net/cfg80211.h': 'net/cfg80211.h',
-        'net/regulatory.h': 'net/regulatory.h',
-        'net/codel.h': 'net/codel.h',
-        'net/ieee80211_radiotap.h': 'net/ieee80211_radiotap.h',
+    # Match UniXNU/Ath12kWifi tools/pin-headers.sh verbatim.
+    same_path_headers = (
+        'linux/mhi.h', 'linux/ieee80211.h', 'linux/soc/qcom/qmi.h', 'linux/jhash.h',
+        'linux/netdev_features.h', 'linux/kconfig.h', 'linux/rbtree.h',
+        'linux/rbtree_types.h', 'linux/rbtree_augmented.h', 'linux/once_lite.h',
+        'linux/fips.h', 'linux/if_arp.h', 'uapi/linux/if_arp.h',
+        'kunit/visibility.h', 'kunit/static_stub.h', 'crypto/arc4.h', 'crypto/aes.h',
+        'linux/acpi_amd_wbrf.h', 'linux/mpls.h', 'uapi/linux/mpls.h',
+        'linux/device/faux.h', 'linux/units.h', 'net/cfg80211-wext.h',
+        'net/cfg80211.h', 'net/regulatory.h', 'net/codel.h', 'net/codel_impl.h',
+        'net/ieee80211_radiotap.h', 'net/fq.h', 'net/fq_impl.h',
+        'net/dropreason.h', 'net/dropreason-core.h',
+    )
+    inputs = {h: h for h in same_path_headers}
+    inputs.update({
         'linux/nl80211.h': 'uapi/linux/nl80211.h',
         'linux/rfkill.h': 'uapi/linux/rfkill.h',
         'uapi/linux/rfkill.h': 'uapi/linux/rfkill.h',
         'net/mac80211.real.h': 'net/mac80211.h',
-    }
+    })
     inputs.update({
         str(f.relative_to(linux / 'include')): str(f.relative_to(linux / 'include'))
         for f in (linux / 'include/linux').glob('ieee80211-*.h')
@@ -198,6 +204,19 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
         if dest.exists() or dest.is_symlink():
             dest.unlink()
         dest.symlink_to(src)
+
+    netdev_src = (linux / 'include/linux/netdevice.h').read_text()
+    netdev_blocks = []
+    for ename in ('netdev_priv_flags', 'netdev_stat_type', 'netdev_cmd'):
+        m = re.search(r'enum ' + ename + r'\s*\{.*?\};', netdev_src, re.S)
+        if not m:
+            raise RuntimeError('Missing upstream netdevice enum: ' + ename)
+        netdev_blocks.append(m.group())
+    (pinned / 'linux/netdevice_enums.h').write_text(
+        '/* SPDX-License-Identifier: GPL-2.0 */\n'
+        '#ifndef NW_NETDEVICE_ENUMS_H\n#define NW_NETDEVICE_ENUMS_H\n'
+        + '\n'.join(netdev_blocks) + '\n#endif\n'
+    )
 
     mhi = out / 'mhi'
     mhi.mkdir(exist_ok=True)

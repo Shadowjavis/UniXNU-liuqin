@@ -225,7 +225,9 @@ jobs:
             drivers/soc/qcom \
             include/linux \
             include/net \
-            include/uapi/linux
+            include/uapi/linux \
+            include/kunit \
+            include/crypto
 
       - name: Build arm64e iPadOS 27 kernel & MH_FILESET prelink
         id: kernel

@@ -92,6 +92,8 @@ extern volatile uint64_t native_audio_pa __attribute__((weak_import));
 extern volatile uint64_t native_audio_clock[4] __attribute__((weak_import));
 extern const ShengAudioDiag *sheng_audio_diag(void) __attribute__((weak_import));
 extern char native_iokit_busy_text[4][192] __attribute__((weak_import));
+extern volatile int32_t native_wifi_stats[16] __attribute__((weak_import));
+extern char native_liuqin_wifi_log[2048] __attribute__((weak_import));
 
 /* SHLOG001 v5 on-disk layout (matches UniXNU-sheng/scripts/read-sheng-log.py). */
 enum {
@@ -446,6 +448,19 @@ static size_t compose_slot(char *out, size_t cap, uint32_t slot, unsigned now, c
                      d->host_clock, d->host_clock_result);
             at = put_line(out, at, cap, row);
         }
+    }
+
+    if (&native_wifi_stats && native_wifi_stats[0]) {
+        const volatile int32_t *w = native_wifi_stats;
+        snprintf(row, sizeof row,
+                 "[wifi] st=%d rc=%d pci=0x%x/0x%x msi=%d fw=%d ath=%d/%d sta=%d ch=%d bss=%d mac=%06x%06x",
+                 w[0], w[1], (uint32_t)w[2], (uint32_t)w[3], w[4], w[5], w[6], w[7], w[8], w[9], w[10],
+                 (uint32_t)w[11] & 0xffffffu, (uint32_t)w[12] & 0xffffffu);
+        at = put_line(out, at, cap, row);
+    }
+    if (&native_liuqin_wifi_log && native_liuqin_wifi_log[0]) {
+        at = put_line(out, at, cap, "[wifi log]");
+        at = put_line(out, at, cap, native_liuqin_wifi_log);
     }
 
     if (&native_iokit_busy_text && native_iokit_busy_text[0][0]) {

@@ -530,6 +530,7 @@ extern void sheng_adsp_probe(void);
 extern void sheng_battery_probe(void);
 extern void sheng_audio_probe(void);
 extern void liuqin_adreno_start_optional(void);
+extern void liuqin_wifi_start_optional(void) __attribute__((weak_import));
 extern void native_hid_input_probe(void);
 extern volatile uint32_t armcpu_smp_running, armcpu_gic_boot[8], armcpu_smp_step[8], armcpu_smp_fail[8];
 extern volatile uint32_t armcpu_core_timer[8], armcpu_core_sgi[8];
@@ -668,6 +669,7 @@ void native_legacy_display_late_probe(void) {
     sheng_battery_probe();
     sheng_audio_probe();
     liuqin_adreno_start_optional();
+    if (liuqin_wifi_start_optional) liuqin_wifi_start_optional();
     sheng_buttons_probe();
     sheng_backlight_probe();
     native_hid_input_probe();

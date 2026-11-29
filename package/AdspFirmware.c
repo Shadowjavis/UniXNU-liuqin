@@ -180,3 +180,27 @@ void sheng_fw_close(void *handle)
     if (fw->vnode) vnode_close(fw->vnode, FREAD, vfs_context_kernel());
     IOFreeType(fw, struct sheng_fw);
 }
+
+/* Read an arbitrary flat file (e.g. "image/qca6490/amss.bin") from the device's modem FAT partition. */
+int sheng_modem_file_read(const char *relpath, uint8_t **out_data, size_t *out_size)
+{
+    if (!relpath || !out_data || !out_size) return EINVAL;
+    *out_data = NULL;
+    *out_size = 0;
+    int rc = mountPartition();
+    if (rc) return rc;
+    FatFile f;
+    rc = fat_open(gVolume, relpath, &f);
+    if (rc == FatNotFound) return ENOENT;
+    if (rc) return EIO;
+    if (!f.size || f.size > 16u * 1024u * 1024u) return EFTYPE;
+    uint8_t *buf = IOMallocData(f.size);
+    if (!buf) return ENOMEM;
+    if (fat_read(gVolume, &f, 0, buf, f.size)) {
+        IOFreeData(buf, f.size);
+        return EIO;
+    }
+    *out_data = buf;
+    *out_size = (size_t)f.size;
+    return 0;
+}

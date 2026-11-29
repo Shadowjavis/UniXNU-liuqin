@@ -843,6 +843,19 @@ usb_late = USB_OUT / 'QcomDwc3.late.o'
 run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func', '--globalize-symbol=__GLOBAL__sub_I_QcomDwc3.cpp',
      USB_OUT / 'QcomDwc3.o', usb_late])
 input_objects += [usb_late, USB_OUT / 'usb-bindings.o', USB_OUT / 'usb-addresses.o', USB_OUT / 'UsbProbe.o']
+
+# QCA6490 Wi-Fi (SM8475 PCIe0 + MHI + ath11k + iPadOS 27 WifiNet) when built by build-liuqin-ath11k.py.
+wifi_build = ROOT / 'build/liuqin-wifi'
+wifi_shared = Path(os.environ.get('LIUQIN_ATH12K_SHARED') or '')
+wifi_linked = wifi_build / 'LiuqinAth11k-linked.o'
+if wifi_linked.is_file() and (wifi_shared / 'include/nw_abi.h').is_file():
+    wifi_flags = ('-I', str(wifi_build), '-I', str(wifi_shared / 'include'), '-I', str(ROOT / 'kits/ArmSmmu4K'), '-I', str(KITS))
+    compile_cpp(DEVICE / 'drivers/LiuqinWifi/LiuqinWifiPlatform.cpp', board_dir / 'LiuqinWifiPlatform.o', wifi_flags)
+    compile_cpp(KITS / 'WifiNet.cpp', board_dir / 'WifiNet.o', wifi_flags)
+    run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func', '--globalize-symbol=__GLOBAL__sub_I_WifiNet.cpp',
+         board_dir / 'WifiNet.o', board_dir / 'WifiNet.late.o'])
+    input_objects += [board_dir / 'LiuqinWifiPlatform.o', board_dir / 'WifiNet.late.o', wifi_linked]
+    print('Wi-Fi (liuqin QCA6490): LiuqinWifiPlatform + WifiNet + LiuqinAth11k-linked.o')
 print(f'Board drivers (liuqin): {len(board_objects)} objects + USB OTG ({len(usb_bindings)} XDCI/XHCI bindings)')
 
 # Archive owned GOP framebuffer + AppleKeyStoreState + Stage 4A input/backlight/cpufreq objects.

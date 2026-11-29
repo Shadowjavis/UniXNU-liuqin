@@ -2,8 +2,8 @@
 /* The four Cirrus Logic CS35L41 speaker amplifiers of the Xiaomi Pad 6 Pro (liuqin, SM8475), from liuqin-mainline.dts:
  *   i2c15 (QUP2 SE0, 0x880000): TL @ 0x43 (reset gpio1), TR @ 0x40 (reset gpio3)
  *   i2c17 (QUP2 SE2, 0x888000): BR @ 0x40 (reset gpio92), BL @ 0x41 (reset gpio87)
- * Internal boost 4000 mA / 1000 nH / 15 uF, ASP SDOUT Hi-Z 3. Each amplifier takes 16-bit stereo I2S from the tertiary MI2S as a
- * clock consumer. The unqualified direct PCM path below is not enabled on liuqin: it bypasses the speaker protection DSP.
+ * Internal boost 4000 mA / 1000 nH / 15 uF, ASP SDOUT Hi-Z 3. The protected board path uses tertiary TDM with four 32-bit
+ * slots. The retained 16-bit direct I2S setup below is not enabled: it bypasses the speaker protection DSP.
  * Register map and sequences follow Linux include/sound/cs35l41.h, sound/soc/codecs/cs35l41.c and cs35l41-lib.c (v6.12).
  * Registers and values are 32-bit big-endian on the wire. A program is a list of steps; the runner turns each step into one bus
  * transfer (a read-modify-write takes two) and never waits: the owner performs the transfer and feeds the result back. */
@@ -61,6 +61,12 @@ extern "C" {
 typedef int (*Cs35ReadRegister)(void *ctx, uint32_t reg, uint32_t *value);
 typedef void (*Cs35Pause)(void *ctx);
 int cs35_identify(void *ctx, Cs35ReadRegister read_reg, Cs35Pause pause_ms, uint32_t observed[4]);
+#define CS35_OTPID 0x10u
+#define CS35_OTP_MEM0 0x400u
+/* The only permitted write is a key byte to CS35_TEST_KEY; trim and OTP registers are read only. */
+typedef int (*Cs35KeyByte)(void *ctx, uint8_t value);
+typedef struct {uint32_t id, fields, different; int status;} Cs35TrimSurvey;
+int cs35_survey_trim(void *ctx, Cs35ReadRegister rd, Cs35KeyByte key, Cs35TrimSurvey *survey);
 /* Status program reads IRQ1_STATUS1 (reads[0]) and IRQ1_STATUS3 (reads[1]). */
 #define CS35_EINT2_PLL_LOCK 0x00000002u     /* IRQ1_STATUS3 bit 1 PLL_LOCK */
 #define CS35_EINT1_ERRORS 0x800201C0u       /* IRQ1_STATUS1: amp short, temperature error, boost short / DCM UVP / OVP */

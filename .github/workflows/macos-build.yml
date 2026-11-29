@@ -262,7 +262,13 @@ jobs:
               rm -rf "$TREE_DIR/.cache/appsync-signer"
               cp -R "$CACHE_DIR/appsync-signer" "$TREE_DIR/.cache/appsync-signer"
             fi
-            EXTRA_ARGS+=(--gpu-addon "$CACHE_DIR/gpuaddon.bin" --owner-trust-cache "$CACHE_DIR/owner-trust.bundle")
+            AUDIO_DIR="build/liuqin-audio-hal"
+            rm -rf "$AUDIO_DIR"
+            python3 ../device/scripts/build-sheng-audio-hal.py "$AUDIO_DIR" arm64e-apple-ios27.0
+            python3 scripts/addon-add-dir.py "$CACHE_DIR/gpuaddon.bin" "$AUDIO_DIR/gpuaddon.bin" audio/ShengAudio.driver "$AUDIO_DIR/ShengAudio.driver"
+            AUDIO_CDHASH=$(python3 -c 'import json; print(json.load(open("build/liuqin-audio-hal/trust.json"))["cdhash"])')
+            python3 scripts/trust-append-module.py "$CACHE_DIR/owner-trust.bundle" "$AUDIO_DIR/owner-trust.bundle" "$AUDIO_CDHASH"
+            EXTRA_ARGS+=(--gpu-addon "$AUDIO_DIR/gpuaddon.bin" --owner-trust-cache "$AUDIO_DIR/owner-trust.bundle")
           fi
           ./unixnu build payload -D ../device --uefi ../uefi-sheng \
             --unique-chip-id "${UNIXNU_UNIQUE_CHIP_ID:-0x84750A0B0C0D0001}" \

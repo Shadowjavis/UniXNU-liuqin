@@ -83,6 +83,7 @@ extern volatile int32_t native_battery_raw[10] __attribute__((weak_import));
 extern volatile uint32_t native_board_clock[16] __attribute__((weak_import));
 extern volatile int32_t native_audio_stats[16] __attribute__((weak_import));
 extern volatile int32_t native_audio_tdm[5] __attribute__((weak_import));
+extern volatile int32_t native_audio_trim[17] __attribute__((weak_import));
 extern volatile uint32_t native_audio_amps[4][4] __attribute__((weak_import));
 extern volatile int32_t native_audio_service[8] __attribute__((weak_import));
 extern volatile int32_t native_audio_sync[5] __attribute__((weak_import));
@@ -407,6 +408,13 @@ static size_t compose_slot(char *out, size_t cap, uint32_t slot, unsigned now, c
                  native_audio_stats[15],
                  (unsigned long long)(&native_audio_pa ? native_audio_pa : 0ULL));
         at = put_line(out, at, cap, row);
+        if (&native_audio_trim && native_audio_trim[0]) {
+            for (unsigned amp = 0; amp < 4; ++amp) {
+                const volatile int32_t *s = &native_audio_trim[1+amp*4];
+                snprintf(row, sizeof row, "[audio trim %u] rc=%d map=%x fields=%d different=%d", amp, s[0], (uint32_t)s[1], s[2], s[3]);
+                at = put_line(out, at, cap, row);
+            }
+        }
         if (&native_audio_tdm && native_audio_tdm[0]) {
             snprintf(row, sizeof row, "[audio tdm] open=%d cfg=%d close=%d token=%u",
                      native_audio_tdm[1], native_audio_tdm[2], native_audio_tdm[3], (uint32_t)native_audio_tdm[4]);

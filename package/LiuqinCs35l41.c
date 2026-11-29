@@ -15,6 +15,82 @@ int cs35_identify(void *ctx, Cs35ReadRegister read_reg, Cs35Pause pause_ms, uint
     return obs[0] == ((obs[1] & 1u) ? CS35_CHIP_ID_R : CS35_CHIP_ID);
 }
 
+/* Hardware field locations, cross-checked against the Cirrus CS35L41 otp_map_1/2.
+ * Entries are ordered by destination for one read per register. Source bit offsets
+ * are absolute in the 32-word factory image, starting at word 2 bit 16. */
+typedef struct {uint32_t reg; uint16_t bit; uint8_t shift, width;} TrimField;
+static const TrimField trim_fields[] = {
+    {0x2030,80,0,4}, {0x2030,84,7,1}, {0x208c,85,24,6}, {0x2090,95,10,4},
+    {0x2090,91,14,4}, {0x300c,99,11,4}, {0x394c,103,23,2}, {0x3950,105,0,7},
+    {0x3950,112,8,7}, {0x3950,119,16,8}, {0x3950,127,24,8}, {0x3954,135,0,7},
+    {0x3954,142,8,7}, {0x3954,149,16,8}, {0x3954,157,24,8}, {0x3958,165,0,7},
+    {0x3958,172,8,7}, {0x3958,179,16,8}, {0x3958,187,24,8}, {0x395c,195,0,7},
+    {0x395c,202,8,7}, {0x395c,209,16,8}, {0x395c,217,24,8}, {0x4000,711,11,1},
+    {0x400c,704,0,7}, {0x410c,703,7,1}, {0x4160,233,0,7}, {0x4160,248,16,10},
+    {0x416c,225,0,8}, {0x416c,240,8,8}, {0x416c,258,16,12}, {0x416c,270,28,1},
+    {0x4170,271,0,6}, {0x4170,277,6,1}, {0x4170,278,8,6}, {0x4170,284,14,1},
+    {0x4170,285,16,9}, {0x4360,294,0,5}, {0x4360,299,6,9}, {0x4448,308,0,8},
+    {0x4448,316,8,8}, {0x4448,324,16,8}, {0x4448,332,24,8}, {0x444c,340,0,3},
+    {0x6e30,343,0,5}, {0x6e30,348,8,5}, {0x6e30,353,16,5}, {0x6e30,358,24,5},
+    {0x6e34,363,0,5}, {0x6e34,368,8,5}, {0x6e34,373,16,5}, {0x6e34,378,24,5},
+    {0x6e38,383,0,5}, {0x6e38,388,8,5}, {0x6e38,393,16,5}, {0x6e38,398,24,5},
+    {0x6e3c,403,0,5}, {0x6e3c,408,8,5}, {0x6e3c,413,16,5}, {0x6e3c,418,24,5},
+    {0x6e40,423,0,5}, {0x6e40,428,8,5}, {0x6e40,433,16,5}, {0x6e40,438,24,5},
+    {0x6e44,443,0,5}, {0x6e48,448,0,10}, {0x6e48,458,10,10}, {0x6e48,468,20,10},
+    {0x6e4c,478,0,10}, {0x6e4c,488,10,10}, {0x6e4c,498,20,10}, {0x6e50,508,0,10},
+    {0x6e50,518,10,10}, {0x6e50,528,20,10}, {0x6e54,538,0,10}, {0x6e54,548,10,10},
+    {0x6e54,558,20,10}, {0x6e58,568,0,10}, {0x6e58,578,10,10}, {0x6e58,588,20,10},
+    {0x6e5c,598,0,10}, {0x6e5c,608,10,10}, {0x6e5c,618,20,10}, {0x6e60,628,0,10},
+    {0x6e60,638,10,10}, {0x6e60,648,20,10}, {0x6e64,658,0,10}, {0x7068,694,0,9},
+    {0x7418,668,7,5}, {0x741c,673,0,5}, {0x741c,678,11,4}, {0x741c,682,19,4},
+    {0x7434,686,17,1}, {0x7434,687,18,7}, {0x17040,712,0,8}, {0x17040,720,8,8},
+    {0x17040,728,16,8}, {0x17040,736,24,8}, {0x17044,744,0,24},
+};
+
+static unsigned field_value(const uint32_t otp[32], const TrimField *f)
+{
+    const unsigned word = f->bit / 32, shift = f->bit % 32;
+    uint32_t v = otp[word] >> shift;
+    if (shift + f->width > 32) v |= otp[word + 1] << (32 - shift);
+    return v & ((1u << f->width) - 1u);
+}
+
+int cs35_survey_trim(void *ctx, Cs35ReadRegister rd, Cs35KeyByte key, Cs35TrimSurvey *s)
+{
+    *s = (Cs35TrimSurvey){0};
+    uint32_t p1, p2, otp[32], any = 0, all = ~0u, saved = 0, reg = 0;
+    if (!rd(ctx, CS35_PWR_CTRL1, &p1) || !rd(ctx, CS35_PWR_CTRL2, &p2)) return s->status = -1;
+    if ((p1 & 1u) || (p2 & 0x31u)) return s->status = -2; /* global, amp or boost enabled */
+    int rc = -3;
+    if (!key(ctx, 0x55) || !key(ctx, 0xaa)) goto relock;
+    rc = -4;
+    if (!rd(ctx, CS35_OTPID, &s->id)) goto relock;
+    if (s->id != 1 && s->id != 2 && s->id != 3 && s->id != 6 && s->id != 8) {rc = -5; goto relock;}
+    rc = -6;
+    for (unsigned i = 0; i < 32; ++i) if (!rd(ctx, CS35_OTP_MEM0 + 4*i, &otp[i])) goto relock;
+    for (unsigned i = 0; i < 32; ++i) {
+        uint32_t again;
+        if (!rd(ctx, CS35_OTP_MEM0 + 4*i, &again) || otp[i] != again) {rc = -7; goto relock;}
+    }
+    for (unsigned i = 0; i < sizeof trim_fields / sizeof *trim_fields; ++i) {
+        const TrimField *f = &trim_fields[i];
+        if (f->reg == 0x4000 && (s->id == 1 || s->id == 8)) continue; /* reserved on map 1 */
+        const unsigned fv = field_value(otp, f), mask = (1u << f->width) - 1;
+        any |= fv; all &= (fv == mask ? ~0u : 0u);
+        if (reg != f->reg) {
+            if (!rd(ctx, f->reg, &saved)) {rc = -8; goto relock;}
+            reg = f->reg;
+        }
+        ++s->fields;
+        s->different += ((saved >> f->shift) & mask) != fv;
+    }
+    rc = (!any || all) ? -9 : 0;
+relock:
+    /* Always try both relock bytes, even on a transfer error. Caller asserts reset on exit. */
+    { int first = key(ctx, 0xcc); if (!key(ctx, 0x33) || !first) rc = -10; }
+    return s->status = rc;
+}
+
 typedef struct {Cs35Step *p; unsigned n;} P;
 static void w(P *p, uint32_t reg, uint32_t value) {if (p->n < CS35_MAX_STEPS) p->p[p->n++] = (Cs35Step){Cs35Write, reg, 0, value};}
 static void u(P *p, uint32_t reg, uint32_t mask, uint32_t value) {if (p->n < CS35_MAX_STEPS) p->p[p->n++] = (Cs35Step){Cs35Update, reg, mask, value & mask};}

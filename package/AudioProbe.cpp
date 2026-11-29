@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// liuqin: audio=16 identifies the amps; audio=17 also configures and closes an unstarted DSP sink, with all amps held in reset.
+// liuqin: 16 identifies amps, 17 probes an unstarted DSP sink, 18 compares factory trim against reset-state registers while muted.
 // The retained playback implementation below is not selectable until board-specific protection has been verified.
 // Original sheng playback modes (bits: 1 serve, 2 play a test tone first, 4 bring up the microphone
 // path, 8 press the power button once at 150 s for the lock sound; needs adsp=2). One kernel thread brings the path up in order:
@@ -56,6 +56,7 @@ extern "C" int sheng_adsp_send(ShengAdspChannel *, const void *, uint32_t) __att
 extern "C" {volatile int32_t native_audio_stats[16];}
 // [enabled, OPEN, SET_CFG, CLOSE, last matched token]; -100 = unattempted.
 extern "C" {volatile int32_t native_audio_tdm[5];}
+extern "C" {volatile int32_t native_audio_trim[1 + 4*CS35_AMPS];}
 extern "C" {volatile int32_t native_audio_passed;}   // buffer answers command() passed on to handle()
 // Per amplifier: device id, revision, EINT1, EINT2 while playing.
 extern "C" {volatile uint32_t native_audio_amps[CS35_AMPS][4];}
@@ -1145,6 +1146,12 @@ int readAmpRegister(void *ctx, uint32_t reg, uint32_t *value) {
     return transfer(cs35_bus(amp), cs35_address(amp), a, value);
 }
 void pauseAmpPoll(void *) { IOSleep(1); }
+int writeAmpKey(void *ctx, uint8_t value) {
+    unsigned amp = *static_cast<const unsigned *>(ctx);
+    Cs35Action a = {};
+    a.bytes[3] = CS35_TEST_KEY; a.bytes[7] = value; a.length = 8;
+    return transfer(cs35_bus(amp), cs35_address(amp), a, nullptr);
+}
 
 int tdmResult(const uint8_t *b, uint32_t n, uint32_t opcode) {
     if (!send(b, n)) return -5;
@@ -1192,7 +1199,7 @@ void identifyThread(void *, wait_result_t) {
     thread_set_thread_name(current_thread(), "amp-identify");
     const uint64_t start = nowMs();
     uintptr_t reset[CS35_AMPS] = {};
-    unsigned readyBuses = 0, found = 0;
+    unsigned readyBuses = 0, found = 0, surveyed = 0;
     if (!setupPins(false, reset)) fail(20);
     else if (!setupClocks()) fail(30);
     else {
@@ -1204,6 +1211,19 @@ void identifyThread(void *, wait_result_t) {
             for (unsigned i = 0; i < 4; ++i) native_audio_amps[amp][i] = obs[i];
         }
         native_audio_stats[6] = found;
+        if (gAudio.mode == 18 && found == (1u << CS35_AMPS) - 1) {
+            for (unsigned amp = 0; amp < CS35_AMPS; ++amp) {
+                Cs35TrimSurvey s = {};
+                const bool known = native_audio_amps[amp][0] == CS35_CHIP_ID && native_audio_amps[amp][1] == 0xb2;
+                const int rc = known ? cs35_survey_trim(&amp, readAmpRegister, writeAmpKey, &s) : -11;
+                unsigned at = 1 + amp*4;
+                native_audio_trim[at] = rc; native_audio_trim[at+1] = (int32_t)s.id;
+                native_audio_trim[at+2] = (int32_t)s.fields; native_audio_trim[at+3] = (int32_t)s.different;
+                wr32(reset[amp], 4, 0); // Close the per-amp diagnostic window immediately.
+                if (rc || (rd32(reset[amp], 4) & 2u)) break;
+                surveyed |= 1u << amp;
+            }
+        }
         // Stage 41 = all four IDs/OTP verified; a partial mask is retained on failure.
         if (found == (1u << CS35_AMPS) - 1) stage(41); else fail(readyBuses ? 40 : 31);
     }
@@ -1212,6 +1232,9 @@ void identifyThread(void *, wait_result_t) {
         if (!reset[a]) {held = false; continue;}
         wr32(reset[a], 4, 0);
         if (rd32(reset[a], 4) & 2u) held = false;  // TLMM output latch must be low
+    }
+    if (gAudio.mode == 18 && found == (1u << CS35_AMPS) - 1) {
+        if (!held) fail(42); else if (surveyed != found) fail(45); else stage(46);
     }
     if (gAudio.mode == 17 && found == (1u << CS35_AMPS) - 1) {
         if (held) probeTdm(); else fail(42);
@@ -1253,14 +1276,41 @@ extern "C" int sheng_audio_request(uint32_t selector) {
 extern "C" void sheng_audio_probe(void) {
     unsigned mode = 0;
     if (!PE_parse_boot_argn("audio", &mode, sizeof mode) || !mode || native_audio_stats[0]) return;
-    if (mode != 16 && mode != 17) {fail(16); return;}
-    gAudio.mode = mode;
-    if (mode == 17) {
-        for (unsigned i = 1; i <= 3; ++i) native_audio_tdm[i] = -100;
-        native_audio_tdm[0] = 1;
+    if (mode >= 16 && mode <= 18) {
+        gAudio.mode = mode;
+        if (mode == 17) {
+            for (unsigned i = 1; i <= 3; ++i) native_audio_tdm[i] = -100;
+            native_audio_tdm[0] = 1;
+        }
+        if (mode == 18) {
+            for (unsigned i = 0; i < CS35_AMPS; ++i) native_audio_trim[1+i*4] = -100;
+            native_audio_trim[0] = 1;
+        }
+        native_audio_stats[0] = 1;
+        thread_t thread;
+        if (kernel_thread_start(identifyThread, nullptr, &thread) != KERN_SUCCESS) {fail(3); return;}
+        thread_deallocate(thread);
+        return;
     }
+    if (mode > 15) {fail(16); return;}
+    // liuqin: the microphone path (bit 4) programs SM8550 LPASS / WCD addresses and stays off here.
+    gAudio.mode = mode & ~4u;
+    gAudio.toneMs = (mode & 2) ? 1500 : 0;
+    gAudio.atten = 30;
+    gAudio.ampGain = CS35_GAIN_DEFAULT;
+    gAudio.ampVolAtten = (uint32_t)(-CS35_VOL_DEFAULT);
+    PE_parse_boot_argn("audio-tone-ms", &gAudio.toneMs, sizeof gAudio.toneMs);
+    PE_parse_boot_argn("audio-atten", &gAudio.atten, sizeof gAudio.atten);
+    PE_parse_boot_argn("audio-gain", &gAudio.ampGain, sizeof gAudio.ampGain);
+    PE_parse_boot_argn("audio-vol-att", &gAudio.ampVolAtten, sizeof gAudio.ampVolAtten);
+    PE_parse_boot_argn("audio-intf", &ar_speaker_intf, sizeof ar_speaker_intf);
+    PE_parse_boot_argn("audio-sd", &ar_speaker_sd, sizeof ar_speaker_sd);
     native_audio_stats[0] = 1;
+    if (!sheng_adsp_channel || !sheng_adsp_send) {fail(1); return;}
+    gAudio.lock = IOLockAlloc();
+    gAudio.ringLock = IOSimpleLockAlloc();
+    if (!gAudio.lock || !gAudio.ringLock) {fail(2); return;}
     thread_t thread;
-    if (kernel_thread_start(identifyThread, nullptr, &thread) != KERN_SUCCESS) {fail(3); return;}
+    if (kernel_thread_start(audioThread, nullptr, &thread) != KERN_SUCCESS) {fail(3); return;}
     thread_deallocate(thread);
 }

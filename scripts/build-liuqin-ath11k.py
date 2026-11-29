@@ -172,6 +172,7 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
     pinned = out / 'pinned'
     pinned.mkdir(exist_ok=True)
     inputs = {
+        'linux/kconfig.h': 'linux/kconfig.h',
         'linux/mhi.h': 'linux/mhi.h',
         'linux/ieee80211.h': 'linux/ieee80211.h',
         'linux/soc/qcom/qmi.h': 'linux/soc/qcom/qmi.h',
@@ -237,7 +238,8 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
 
     common_sources = [
         'src/nw_crypto.c', 'src/nw_mac80211.c', 'src/nw_net.c', 'src/nw_pci.c',
-        'src/nw_qrtr.c', 'src/nw_qrtr_mhi.c', 'src/nw_sta.c', 'shim/src/lx_rt.c', 'shim/src/mhi_hook.c',
+        'src/nw_qrtr.c', 'src/nw_qrtr_mhi.c', 'src/nw_sta.c', 'src/nw_events.c',
+        'src/nw_control.c', 'shim/src/lx_rt.c', 'shim/src/mhi_hook.c',
     ]
     jobs += [
         ((out / 'nw_sta_pong.c') if n == 'src/nw_sta.c'

@@ -160,3 +160,30 @@ unsigned nw_wifi_channel_list(unsigned *out, unsigned capacity)
  }
  return n;
 }
+
+__attribute__((weak)) int nw_wifi_scan_frequencies(const uint8_t *ssid, size_t len, const uint32_t *mhz, size_t count)
+{
+    (void)mhz; (void)count;
+    return nw_wifi_scan(ssid, len);
+}
+
+__attribute__((weak)) void nw_wifi_power(int enabled)
+{
+    (void)enabled;
+}
+
+__attribute__((weak)) int nw_wifi_tx_packet(void *context, size_t length, nw_packet_reader reader, void (*release)(void *))
+{
+    if (!context || !reader || !length || length > 2048) {
+        if (release && context) release(context);
+        return -EINVAL;
+    }
+    uint8_t buf[2048];
+    if (reader(context, buf, length) != 0) {
+        if (release) release(context);
+        return -EIO;
+    }
+    int r = nw_wifi_tx(buf, length);
+    if (release) release(context);
+    return r;
+}

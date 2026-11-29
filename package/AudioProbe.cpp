@@ -1308,8 +1308,7 @@ extern "C" void sheng_audio_probe(void) {
     native_audio_stats[0] = 1;
     if (!sheng_adsp_channel || !sheng_adsp_send) {fail(1); return;}
     gAudio.lock = IOLockAlloc();
-    gAudio.ringLock = IOSimpleLockAlloc();
-    if (!gAudio.lock || !gAudio.ringLock) {fail(2); return;}
+    if (!gAudio.lock) {fail(2); return;}
     thread_t thread;
     if (kernel_thread_start(audioThread, nullptr, &thread) != KERN_SUCCESS) {fail(3); return;}
     thread_deallocate(thread);

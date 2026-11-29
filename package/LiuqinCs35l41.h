@@ -3,8 +3,8 @@
  *   i2c15 (QUP2 SE0, 0x880000): TL @ 0x43 (reset gpio1), TR @ 0x40 (reset gpio3)
  *   i2c17 (QUP2 SE2, 0x888000): BR @ 0x40 (reset gpio92), BL @ 0x41 (reset gpio87)
  * Internal boost 4000 mA / 1000 nH / 15 uF, ASP SDOUT Hi-Z 3. Each amplifier takes 16-bit stereo I2S from the tertiary MI2S as a
- * clock consumer and plays one slot straight from ASPRX1 (DAC PCM1 source); the amplifier DSP is bypassed, so no wmfw firmware is
- * needed. Register map and sequences follow Linux include/sound/cs35l41.h, sound/soc/codecs/cs35l41.c and cs35l41-lib.c (v6.12).
+ * clock consumer. The unqualified direct PCM path below is not enabled on liuqin: it bypasses the speaker protection DSP.
+ * Register map and sequences follow Linux include/sound/cs35l41.h, sound/soc/codecs/cs35l41.c and cs35l41-lib.c (v6.12).
  * Registers and values are 32-bit big-endian on the wire. A program is a list of steps; the runner turns each step into one bus
  * transfer (a read-modify-write takes two) and never waits: the owner performs the transfer and feeds the result back. */
 #ifndef LIUQIN_CS35L41_H
@@ -54,6 +54,13 @@ extern "C" {
 #define CS35_PUP_DONE 0x01000000u           /* IRQ1_STATUS1 */
 #define CS35_PDN_DONE 0x00800000u
 #define CS35_OTP_BOOT_DONE 0x00000002u      /* IRQ1_STATUS4 */
+#define CS35_OTP_BOOT_ERR  0x80000000u      /* IRQ1_STATUS3 */
+
+/* Identification has no register-write callback. Returns 1 only for a matching
+ * part after OTP boot, 0 on timeout, bus error, wrong ID or an OTP fault. */
+typedef int (*Cs35ReadRegister)(void *ctx, uint32_t reg, uint32_t *value);
+typedef void (*Cs35Pause)(void *ctx);
+int cs35_identify(void *ctx, Cs35ReadRegister read_reg, Cs35Pause pause_ms, uint32_t observed[4]);
 /* Status program reads IRQ1_STATUS1 (reads[0]) and IRQ1_STATUS3 (reads[1]). */
 #define CS35_EINT2_PLL_LOCK 0x00000002u     /* IRQ1_STATUS3 bit 1 PLL_LOCK */
 #define CS35_EINT1_ERRORS 0x800201C0u       /* IRQ1_STATUS1: amp short, temperature error, boost short / DCM UVP / OVP */

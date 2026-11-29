@@ -302,10 +302,10 @@ inputs = [
   "4x Cirrus Logic CS35L41 smart amplifiers + WCD9385 codec + ADSP AudioReach (adsp_region 0x9fd00000+0x3100000)",
 ]
 configuration = [
-  "Disabled during Stage 1-2 bring-up.",
+  "audio=16 probes the four CS35L41s over two GENI I2C buses, then holds the amps in reset. Playback modes are disabled.",
 ]
 procedure = [
-  "Bring up ADSP PAS1 + GLINK/GPR and CS35L41 amplifier initialization.",
+  "RAM boot the diagnostic image; check [audio] stage 41, amps=0xf, and the four [audio amps] device ID/revision/OTP status records.",
 ]
 findings = [
   "Same CS35L41 + Xiaomi SM8475 ADSP layout as zizhan.",
@@ -314,13 +314,13 @@ completion = [
   "Quad-speaker playback and microphone capture work through iPadOS Audio HAL.",
 ]
 limits = [
-  "Not yet implemented.",
+  "Speaker playback requires board-matched protection firmware, verified factory trim handling and fault shutdown. Microphone capture is not qualified.",
 ]
 next_action = [
-  "Enable after power/ADSP bring-up.",
+  "Verify read-only identification on liuqin before qualifying protected playback.",
 ]
 evidence = [
-  { kind = "source", reference = "package/TouchProbe.cpp", result = "Adapted ShengNovatekTouch, QcomGeniSpi, ShengHidInput, and ButtonProbe for SM8475 liuqin NT36532 (1800x2880 coordinate mode, CSOT/TM dual firmware) and PMK8350/PM8350 buttons." },
+  { kind = "source", reference = "package/LiuqinCs35l41.c", result = "Identification waits for OTP boot, rejects an OTP error and checks that the device ID matches the metal revision. No amplifier register writes are issued by this path." },
 ]
 
 [[area]]

@@ -1,6 +1,20 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 #include "LiuqinCs35l41.h"
 
+int cs35_identify(void *ctx, Cs35ReadRegister read_reg, Cs35Pause pause_ms, uint32_t obs[4])
+{
+    for (unsigned i = 0; i < 4; i++) obs[i] = 0;
+    for (unsigned i = 0; i <= 100; i++) {
+        if (!read_reg(ctx, CS35_IRQ1_STATUS4, &obs[2])) return 0;
+        if (obs[2] & CS35_OTP_BOOT_DONE) break;
+        if (i == 100) return 0;
+        pause_ms(ctx);
+    }
+    if (!read_reg(ctx, CS35_IRQ1_STATUS3, &obs[3]) || (obs[3] & CS35_OTP_BOOT_ERR)) return 0;
+    if (!read_reg(ctx, CS35_DEVID, &obs[0]) || !read_reg(ctx, CS35_REVID, &obs[1])) return 0;
+    return obs[0] == ((obs[1] & 1u) ? CS35_CHIP_ID_R : CS35_CHIP_ID);
+}
+
 typedef struct {Cs35Step *p; unsigned n;} P;
 static void w(P *p, uint32_t reg, uint32_t value) {if (p->n < CS35_MAX_STEPS) p->p[p->n++] = (Cs35Step){Cs35Write, reg, 0, value};}
 static void u(P *p, uint32_t reg, uint32_t mask, uint32_t value) {if (p->n < CS35_MAX_STEPS) p->p[p->n++] = (Cs35Step){Cs35Update, reg, mask, value & mask};}

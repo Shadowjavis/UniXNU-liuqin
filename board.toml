@@ -216,11 +216,11 @@ kernel_args = [
   "appsync=1",
   "ci-mps=0",
   "log=1",
-  "build-tag=liuqin-b37",
+  "build-tag=liuqin-amp-id",
   "usb=1",
   "adsp=2",
   "battery=1",
-  "audio=3",
+  "audio=16",
   "board-clock=3",
   "vsync=120",
   "vsync-fixed=1",
@@ -239,8 +239,6 @@ skip_setup = true
 trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
 wallpapers = ["ipados27", "ipados27-floating"]
 appsync = true
-audio_tool = "scripts/build-sheng-audio-hal.py"
-audio_target = "arm64e-apple-ios27.0"
 
 [payload.adt]
 # Matches Apple iPad17,3 (0x8142) from profiles/os/ipados-27.0.1-24A446/profile.toml.

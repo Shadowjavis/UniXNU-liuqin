@@ -20,3 +20,8 @@ jobs:
           path: UniXNU
       - name: Validate porting.toml
         run: python3 UniXNU/scripts/porting-record.py check --device device
+      - name: Check read-only amplifier identification
+        working-directory: device
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror package/tests/cs35_identify.c package/LiuqinCs35l41.c -o "$RUNNER_TEMP/cs35-identify"
+          "$RUNNER_TEMP/cs35-identify"

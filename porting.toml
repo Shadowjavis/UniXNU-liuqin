@@ -116,26 +116,27 @@ inputs = [
   "12GB LPDDR5 Xiaomi Pad 6 Pro; stock HyperOS uefiplat.cfg low-DDR reservations and HYP Reserved 0x830000000+0x10000000",
 ]
 configuration = [
-  "MemoryMapLib.c declares stock low-DDR reservations plus conservative high DRAM conventional windows (0x800000000+0x30000000 and 0x840000000+0x12E000000) for DarwinBoot.",
+  "Build 39 declares high DRAM conventional windows 0x800000000+0x30000000 and 0x840000000+0x220000000; its packed Apple device tree requests an 8 GiB contiguous DarwinBoot window.",
   "dts/liuqin.dts declares nominal memory@80000000, splash_region 0xb8000000, ramoops 0xa7000000, and adsp_region 0x9fd00000.",
 ]
 procedure = [
-  "Verify DarwinBoot allocates its 4 GiB owned_memory_size window from the UEFI memory map without colliding with HYP/TZ/PIL reservations.",
+  "Compare the same temporary image at 8 and 6 GiB. Check the handoff marker, the desktop and a newly written SHLOG before qualifying either window.",
 ]
 findings = [
-  "Conservative high DRAM range stays below 0x96E000000 so it is valid even before dumping the live 12GB /sys/firmware/fdt.",
+  "Build 39's 8 GiB image reached the loader handoff marker; the reserved log window still contained the prior 6 GiB b36d boot, not the build 39 tag.",
 ]
 completion = [
   "DarwinBoot allocates its owned window and XNU boots without memory faults; live 12GB FDT banks are recorded.",
 ]
 limits = [
-  "Upper 12GB banks above 0x96E000000 are not yet exposed until live /sys/firmware/fdt is dumped.",
+  "The loader handoff marker is drawn before the final branch and cannot by itself establish where execution stopped. The full 12 GB physical capacity is not qualified for XNU.",
 ]
 next_action = [
-  "Confirm UEFI memory map and dump live ABL FDT once booted.",
+  "Verify the matched 6 GiB image on the same tablet; qualify larger windows separately with early-boot evidence.",
 ]
 evidence = [
   { kind = "source", reference = "dts/liuqin.dts", result = "Board DTS including sm8475.dtsi with verified socid 531, splash_region, ramoops, and ADSP carveout." },
+  { kind = "device", reference = "https://github.com/menglilongxia/UniXNU-liuqin-ipados27/actions/runs/46246853936", command = "fastboot boot boot.img (SHA-256 bcbdb3b413fbeb8259a416aba48a12e4acad3411dc9d731f1d39c3a2c70ca833); inspect reserved SHLOG area after return to fastboot", revision = "47802d1f391be2e43600b052bf0420395c2918d9", result = "Fastboot accepted the verified image. A photo showed the green loader handoff bar, not the desktop. A read-only log reader found the preceding liuqin-b36d tag at LBA 124204027; there was no new liuqin-amp-id log." },
 ]
 
 [[area]]
@@ -309,6 +310,7 @@ procedure = [
 ]
 findings = [
   "Same CS35L41 + Xiaomi SM8475 ADSP layout as zizhan.",
+  "Factory calibration is stored as four little-endian words in TL, TR, BL, BR order. The I2C probe enumerates TL, TR, BR, BL; match by speaker position.",
 ]
 completion = [
   "Quad-speaker playback and microphone capture work through iPadOS Audio HAL.",
@@ -321,6 +323,7 @@ next_action = [
 ]
 evidence = [
   { kind = "source", reference = "package/LiuqinCs35l41.c", result = "Identification waits for OTP boot, rejects an OTP error and checks that the device ID matches the metal revision. No amplifier register writes are issued by this path." },
+  { kind = "device", reference = "https://github.com/yzddmr6/xiaomipad-6pro-mainline/blob/24d5ccd89d46240e385611d8b81b07d96e849477/tools/provision-liuqin-from-persist.sh", command = "fastboot boot liuqin-linux-audio-cal-ro.img (SHA-256 1cd5a42615e7ffec8c41f9cfdaaffc34e3dcb4e6f29b2e1711aa2b717d879372); read persist/audio/crus_calr.bin over USB NCM", revision = "47802d1f391be2e43600b052bf0420395c2918d9", result = "The target liuqin reported BLOCK_RO=1, FS=ext4, OPTIONS=ro,noload and BYTES=16; all four channel words were nonzero and within the reference driver's accepted range. The tablet returned to fastboot. This verifies factory data availability, not playback." },
 ]
 
 [[area]]

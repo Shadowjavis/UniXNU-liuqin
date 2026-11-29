@@ -126,6 +126,48 @@ static uint32_t graph_open(uint8_t *out, uint32_t capacity, uint32_t port, uint3
     return finish(&w);
 }
 
+/* Only the terminal module is opened for the muted diagnostic. */
+uint32_t ar_open_liuqin_tdm(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token)
+{
+    static const Sg sg = {AR_SG_TDM, PERF_LOW_LATENCY, DIR_TX, SCENARIO_PLAYBACK};
+    static const Container c = {AR_SG_TDM, POS_STREAM};
+    static const Module sink = {AR_MOD_TDM_SINK, AR_IID_TDM, 1, 0};
+    return graph_open(out, capacity, port, token, &sg, &c, &sink, 1, 0, 0);
+}
+
+/* For these five legacy parameters the firmware counts the unpadded body. */
+static void tdm_end(W *w, uint32_t at)
+{
+    if (w->bad) return;
+    set32(w, at + 8, w->n - at - PARAM_HEADER);
+    pad_to(w, at + align8(w->n - at));
+}
+
+uint32_t ar_config_liuqin_tdm(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token)
+{
+    W w;
+    begin(&w, out, capacity, port, AR_APM_IID, token, AR_OP_SET_CFG);
+    const uint32_t cmd = cmd_payload_start(&w);
+    uint32_t at = param_begin(&w, AR_IID_TDM, 0x0800101Bu);  /* tertiary TDM */
+    put32(&w, 0); put32(&w, 2); put16(&w, 1); put16(&w, 1); put32(&w, 0x0f);
+    put16(&w, 4); put16(&w, 32); put16(&w, 0); put16(&w, 0); put16(&w, 1); put16(&w, 0);
+    tdm_end(&w, at);
+    at = param_begin(&w, AR_IID_TDM, PARAM_HW_EP_MF);
+    put32(&w, 48000); put16(&w, 24); put16(&w, 4); put32(&w, 1);
+    tdm_end(&w, at);
+    at = param_begin(&w, AR_IID_TDM, PARAM_FRAME_SIZE_FACTOR);
+    put32(&w, 1);
+    tdm_end(&w, at);
+    at = param_begin(&w, AR_IID_TDM, 0x0800106Au);  /* SD1 */
+    put16(&w, 2); put16(&w, 0);
+    tdm_end(&w, at);
+    at = param_begin(&w, AR_IID_TDM, 0x0800113Cu);  /* hardware interface clock */
+    put32(&w, 0); put32(&w, 0); put32(&w, 4); put32(&w, 0);
+    tdm_end(&w, at);
+    cmd_payload_end(&w, cmd);
+    return finish(&w);
+}
+
 uint32_t ar_open_speaker_device(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token)
 {
     static const Sg sg = {AR_SG_SPEAKER, PERF_LOW_LATENCY, DIR_TX, SCENARIO_PLAYBACK};
@@ -343,7 +385,8 @@ int ar_parse(const uint8_t *in, uint32_t length, ArAnswer *a)
     GprPacket p;
     for (unsigned i = 0; i < sizeof *a; ++i) ((uint8_t *)a)[i] = 0;
     if (gpr_decode(in, length, &p) != GprOk) return ArBad;
-    a->opcode = p.opcode; a->token = p.token; a->src_port = p.src_port;
+    a->opcode = p.opcode; a->token = p.token; a->src_port = p.src_port; a->dst_port = p.dst_port;
+    a->src_domain = p.src_domain; a->dst_domain = p.dst_domain;
     const uint8_t *d = p.payload;
     switch (p.opcode) {
     case GPR_OP_BASIC_RESULT:

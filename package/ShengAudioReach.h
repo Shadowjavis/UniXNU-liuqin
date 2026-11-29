@@ -36,6 +36,13 @@ extern "C" {
 #define AR_MOD_I2S_SINK 0x0700100Au
 #define AR_MOD_CODEC_DMA_SOURCE 0x07001024u
 
+/* liuqin legacy tertiary TDM sink (compiled board topology). */
+#define AR_MOD_TDM_SINK 0x0700100Eu
+#define AR_SG_TDM 0x4002u
+#define AR_IID_TDM 0x6021u
+uint32_t ar_open_liuqin_tdm(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token);
+uint32_t ar_config_liuqin_tdm(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t token);
+
 #define AR_SG_PLAY 0x4001u
 #define AR_SG_SPEAKER 0x4005u
 #define AR_SG_CAPTURE 0x4003u
@@ -96,7 +103,7 @@ uint32_t ar_prm_vote(uint8_t *out, uint32_t capacity, uint32_t port, uint32_t to
 
 /* Answers. */
 typedef struct {
-    uint32_t opcode, token, src_port;
+    uint32_t opcode, token, src_port, dst_port, src_domain, dst_domain;
     uint32_t result_opcode, status;  /* basic result: the command and its status (0 success); framework state: 1 ready; PRM: status */
     uint32_t handle;                 /* AR_OP_MEM_MAP_DONE */
     uint64_t address;                /* write/read done: the buffer */

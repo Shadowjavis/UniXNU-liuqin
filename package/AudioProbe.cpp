@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-2-Clause-Patent
-// liuqin: only audio=16 is accepted. It reads the four amplifier identities, then puts them back in reset.
+// liuqin: audio=16 identifies the amps; audio=17 also configures and closes an unstarted DSP sink, with all amps held in reset.
 // The retained playback implementation below is not selectable until board-specific protection has been verified.
 // Original sheng playback modes (bits: 1 serve, 2 play a test tone first, 4 bring up the microphone
 // path, 8 press the power button once at 150 s for the lock sound; needs adsp=2). One kernel thread brings the path up in order:
@@ -54,6 +54,8 @@ extern "C" int sheng_adsp_send(ShengAdspChannel *, const void *, uint32_t) __att
 // [10] bus 0 engine (proto << 24 | clock config), [11] bus 1 engine, [12] last opcode received, [13] I2C failures,
 // [14] output starts | stops << 16, [15] ms from start to serving
 extern "C" {volatile int32_t native_audio_stats[16];}
+// [enabled, OPEN, SET_CFG, CLOSE, last matched token]; -100 = unattempted.
+extern "C" {volatile int32_t native_audio_tdm[5];}
 extern "C" {volatile int32_t native_audio_passed;}   // buffer answers command() passed on to handle()
 // Per amplifier: device id, revision, EINT1, EINT2 while playing.
 extern "C" {volatile uint32_t native_audio_amps[CS35_AMPS][4];}
@@ -150,7 +152,7 @@ struct Audio {
     uint64_t dspAddr;   // the buffer as the DSP takes it
     ShengAdspChannel *channel;
     IOLock *lock;
-    IOSimpleLock *ringLock;
+    // The DSP delivery thread and the sleeping consumer share lock.
     struct {uint32_t length; uint8_t data[kMessage];} ring[kRing];
     uint32_t ringHead, ringCount, token, handle;
     volatile uint32_t up;
@@ -182,15 +184,15 @@ void dspState(void *, int up) {
     IOLockWakeup(gAudio.lock, &gAudio.ringCount, false);
 }
 void dspReceive(void *, const uint8_t *data, uint32_t length) {
-    IOSimpleLockLock(gAudio.ringLock);
+    IOLockLock(gAudio.lock);
     if (gAudio.ringCount < kRing) {
         auto &slot = gAudio.ring[(gAudio.ringHead + gAudio.ringCount) % kRing];
         slot.length = length < kMessage ? length : kMessage;
         memcpy(slot.data, data, slot.length);
         gAudio.ringCount++;
     }
-    IOSimpleLockUnlock(gAudio.ringLock);
     IOLockWakeup(gAudio.lock, &gAudio.ringCount, false);
+    IOLockUnlock(gAudio.lock);
 }
 // The next answer, waiting up to ms; false on timeout.
 bool nextAnswer(ArAnswer &a, uint32_t ms) {
@@ -198,7 +200,7 @@ bool nextAnswer(ArAnswer &a, uint32_t ms) {
     for (;;) {
         uint8_t data[kMessage];
         uint32_t length = 0;
-        IOSimpleLockLock(gAudio.ringLock);
+        IOLockLock(gAudio.lock);
         if (gAudio.ringCount) {
             auto &slot = gAudio.ring[gAudio.ringHead];
             length = slot.length;
@@ -206,7 +208,7 @@ bool nextAnswer(ArAnswer &a, uint32_t ms) {
             gAudio.ringHead = (gAudio.ringHead + 1) % kRing;
             gAudio.ringCount--;
         }
-        IOSimpleLockUnlock(gAudio.ringLock);
+        IOLockUnlock(gAudio.lock);
         if (length) {
             if (ar_parse(data, length, &a) == ArBad) continue;
             native_audio_stats[2] = native_audio_stats[2] + 1;
@@ -449,6 +451,11 @@ bool waitUp(uint32_t ms) {
     return true;
 }
 
+bool apmReply(const ArAnswer &a, uint32_t token) {
+    return a.src_domain == GPR_DOMAIN_ADSP && a.dst_domain == GPR_DOMAIN_APPS &&
+           a.src_port == AR_APM_IID && a.dst_port == kPort && a.token == token;
+}
+
 // Asks until the framework manager says ready (status 1), 100 ms apart, at most 100 times.
 bool dspReady() {
     uint8_t b[GPR_MAX_PACKET];
@@ -459,6 +466,7 @@ bool dspReady() {
             const uint64_t end = nowMs() + 1000;
             ArAnswer a;
             while (nowMs() < end && nextAnswer(a, 1000)) {
+                if (!apmReply(a, q.token)) continue;
                 if (a.opcode == GPR_OP_APM_SPF_STATE) {native_audio_stats[1] = (int32_t)a.status; if (a.status == 1) return true; break;}
                 if (a.opcode == GPR_OP_BASIC_RESULT && a.result_opcode == GPR_OP_APM_GET_SPF_STATE) {native_audio_stats[1] = (int32_t)a.status; break;}
             }
@@ -1138,6 +1146,48 @@ int readAmpRegister(void *ctx, uint32_t reg, uint32_t *value) {
 }
 void pauseAmpPoll(void *) { IOSleep(1); }
 
+int tdmResult(const uint8_t *b, uint32_t n, uint32_t opcode) {
+    if (!send(b, n)) return -5;
+    const uint64_t end = nowMs() + 3000;
+    for (;;) {
+        const uint64_t now = nowMs();
+        ArAnswer a;
+        if (now >= end || !nextAnswer(a, static_cast<uint32_t>(end - now))) return -60;
+        if (!apmReply(a, gAudio.token) || a.opcode != GPR_OP_BASIC_RESULT || a.result_opcode != opcode) continue;
+        native_audio_tdm[4] = static_cast<int32_t>(a.token);
+        return static_cast<int32_t>(a.status);
+    }
+}
+
+void probeTdm() {
+    stage(50);
+    if (!sheng_adsp_channel || !sheng_adsp_send || !(gAudio.lock = IOLockAlloc())) {fail(50); return;}
+    static const ShengAdspClient client = {dspState, dspReceive};
+    gAudio.channel = sheng_adsp_channel("adsp_apps", kIntentSize, kIntentCount, 0, &client, nullptr);
+    if (!gAudio.channel) {IOLockFree(gAudio.lock); gAudio.lock = nullptr; fail(50); return;}
+    if (!waitUp(60000)) {fail(51); return;}
+    if (!dspReady()) return;
+    uint8_t b[GPR_MAX_PACKET];
+    stage(52);
+    uint32_t n = ar_open_liuqin_tdm(b, sizeof b, kPort, ++gAudio.token);
+    int opened = tdmResult(b, n, AR_OP_GRAPH_OPEN);
+    native_audio_tdm[1] = opened;
+    if (opened && opened != -60) {fail(52); return;}
+    int configured = -100;
+    if (!opened) {
+        stage(53);
+        n = ar_config_liuqin_tdm(b, sizeof b, kPort, ++gAudio.token);
+        configured = tdmResult(b, n, AR_OP_SET_CFG);
+        native_audio_tdm[2] = configured;
+    }
+    // Also close after an OPEN timeout: the DSP may have opened it without an ACK.
+    stage(54);
+    n = ar_graph_command(b, sizeof b, kPort, ++gAudio.token, AR_OP_GRAPH_CLOSE, AR_SG_TDM);
+    const int closed = tdmResult(b, n, AR_OP_GRAPH_CLOSE);
+    native_audio_tdm[3] = closed;
+    if (opened) fail(52); else if (configured) fail(53); else if (closed) fail(54); else stage(55);
+}
+
 void identifyThread(void *, wait_result_t) {
     thread_set_thread_name(current_thread(), "amp-identify");
     const uint64_t start = nowMs();
@@ -1157,7 +1207,15 @@ void identifyThread(void *, wait_result_t) {
         // Stage 41 = all four IDs/OTP verified; a partial mask is retained on failure.
         if (found == (1u << CS35_AMPS) - 1) stage(41); else fail(readyBuses ? 40 : 31);
     }
-    for (unsigned a = 0; a < CS35_AMPS; ++a) if (reset[a]) wr32(reset[a], 4, 0);
+    bool held = true;
+    for (unsigned a = 0; a < CS35_AMPS; ++a) {
+        if (!reset[a]) {held = false; continue;}
+        wr32(reset[a], 4, 0);
+        if (rd32(reset[a], 4) & 2u) held = false;  // TLMM output latch must be low
+    }
+    if (gAudio.mode == 17 && found == (1u << CS35_AMPS) - 1) {
+        if (held) probeTdm(); else fail(42);
+    }
     native_audio_stats[15] = static_cast<int32_t>(nowMs() - start);
 }
 }  // namespace
@@ -1195,7 +1253,12 @@ extern "C" int sheng_audio_request(uint32_t selector) {
 extern "C" void sheng_audio_probe(void) {
     unsigned mode = 0;
     if (!PE_parse_boot_argn("audio", &mode, sizeof mode) || !mode || native_audio_stats[0]) return;
-    if (mode != 16) {fail(16); return;}
+    if (mode != 16 && mode != 17) {fail(16); return;}
+    gAudio.mode = mode;
+    if (mode == 17) {
+        for (unsigned i = 1; i <= 3; ++i) native_audio_tdm[i] = -100;
+        native_audio_tdm[0] = 1;
+    }
     native_audio_stats[0] = 1;
     thread_t thread;
     if (kernel_thread_start(identifyThread, nullptr, &thread) != KERN_SUCCESS) {fail(3); return;}

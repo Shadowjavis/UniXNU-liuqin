@@ -306,9 +306,11 @@ inputs = [
 ]
 configuration = [
   "audio=16 probes the four CS35L41s over two GENI I2C buses, then holds the amps in reset. Playback modes are disabled.",
+  "audio=17 adds a DSP-only OPEN, SET_CFG, CLOSE for the tertiary TDM sink after the four reset output latches read low.",
 ]
 procedure = [
-  "RAM boot the diagnostic image; check [audio] stage 41, amps=0xf, and the four [audio amps] device ID/revision/OTP status records.",
+  "For audio=16 check stage 41, amps=0xf and all four [audio amps] identities in the fresh RAM boot log.",
+  "For audio=17 check tag liuqin-tdm-cfg, stage 55, [audio tdm] open=0 cfg=0 close=0 and zero transmitted periods. This does not test clock waveforms or audible playback.",
 ]
 findings = [
   "Same CS35L41 + Xiaomi SM8475 ADSP layout as zizhan.",
@@ -321,9 +323,10 @@ limits = [
   "Speaker playback requires board-matched protection firmware, verified factory trim handling and fault shutdown. Microphone capture is not qualified.",
 ]
 next_action = [
-  "Verify factory trim handling, DSP protection firmware and per-channel calibration readback before enabling playback.",
+  "Verify the control-only TDM graph on the 6 GiB desktop baseline. Then verify factory trim handling, protection firmware and per-channel calibration readback before enabling playback.",
 ]
 evidence = [
+  { kind = "host", reference = "https://github.com/yzddmr6/linux-sm8450-liuqin/blob/c25f056e0c20e7a9fd0632598909568005fdfc56/sound/soc/qcom/qdsp6/audioreach.c", revision = "7b4caf6a494ecde5602e07186602a4dc23081262", command = "python3 package/tests/liuqin_tdm.py", result = "Host decoder verified the five legacy TDM parameters for 48 kHz, 24-bit, four 32-bit slots, SD1, plus sink OPEN and CLOSE and bounds for undersized buffers. DSP acceptance requires a fresh device log." },
   { kind = "source", reference = "package/LiuqinCs35l41.c", result = "Identification waits for OTP boot, rejects an OTP error and checks that the device ID matches the metal revision. No amplifier register writes are issued by this path." },
   { kind = "device", reference = "reports/build39-6g.md", command = "fastboot boot boot-39-6g-amp-id.img with audio=16; inspect [audio] and [audio amps]", revision = "47802d1f391be2e43600b052bf0420395c2918d9", result = "All four amps reported device ID 0x35a40, revision 0xb2 and completed OTP boot. Stage 41, mask 0xf, no I2C errors. Playback was disabled." },
   { kind = "device", reference = "https://github.com/yzddmr6/xiaomipad-6pro-mainline/blob/24d5ccd89d46240e385611d8b81b07d96e849477/tools/provision-liuqin-from-persist.sh", command = "fastboot boot liuqin-linux-audio-cal-ro.img (SHA-256 1cd5a42615e7ffec8c41f9cfdaaffc34e3dcb4e6f29b2e1711aa2b717d879372); read persist/audio/crus_calr.bin over USB NCM", revision = "47802d1f391be2e43600b052bf0420395c2918d9", result = "The target liuqin reported BLOCK_RO=1, FS=ext4, OPTIONS=ro,noload and BYTES=16; all four channel words were nonzero and within the reference driver's accepted range. The tablet returned to fastboot. This verifies factory data availability, not playback." },

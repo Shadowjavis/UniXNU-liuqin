@@ -82,6 +82,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: UniXNU/uefi-sheng
+          ref: b303410c8e401fc9419ae65a024356ed09a438ef
           path: uefi-sheng
           persist-credentials: false
 
@@ -89,7 +90,12 @@ jobs:
         if: ${{ inputs.steps == 'full' || inputs.steps == '' }}
         working-directory: uefi-sheng
         run: |
-          git submodule update --init --depth 1 \
+          # Pass the job's read-only credential to the selected GitHub clones only.
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\r\n')
+          echo "::add-mask::$auth"
+          GITHUB_AUTH_HEADER="AUTHORIZATION: basic $auth" \
+            git --config-env=http.https://github.com/.extraheader=GITHUB_AUTH_HEADER \
+            submodule update --init --depth 1 -- \
             Common/Mu Common/Mu_OEM_Sample Mu_Basecore Silicium-ACPI \
             Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl
 
@@ -214,7 +220,7 @@ jobs:
         run: ./unixnu build kernel -D ../device
 
       - name: Prelink mapping summary
-        if: always()
+        if: always() && steps.kernel.outcome != 'skipped'
         working-directory: UniXNU
         run: |
           LOG=$(find out/liuqin -name prelink.log | head -1)

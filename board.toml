@@ -243,8 +243,8 @@ appsync = true
 [payload.adt]
 # Matches Apple iPad17,3 (0x8142) from profiles/os/ipados-27.0.1-24A446/profile.toml.
 chip_id = "8142"
-# 8.0 GiB owned bootstrap window inside verified 12GB DRAM High Main (0x840000000 + 0x220000000 = 8.5 GiB).
-owned_memory_size = "0x200000000"
+# Build 39 reached the desktop with a 6 GiB bootstrap window; the identical 8 GiB image stopped at handoff.
+owned_memory_size = "0x180000000"
 packed_data_ramdisk = true
 persistent_data = true
 unique_chip_id = "required"

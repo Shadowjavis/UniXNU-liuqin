@@ -673,16 +673,16 @@ board_dir = OUT / 'board'
 board_dir.mkdir(exist_ok=True)
 KITS = ROOT / 'kits/sheng'
 board_objects = []
-for stem in ('CpuFreqProbe', 'BacklightProbe', 'DisplayTimingProbe', 'BoardClock', 'AdspProbe', 'BatteryProbe'):
+for stem in ('CpuFreqProbe', 'BacklightProbe', 'DisplayTimingProbe', 'BoardClock', 'AdspProbe', 'BatteryProbe', 'AudioProbe'):
     compile_cpp(KITS / (stem + '.cpp'), board_dir / (stem + '.o'))
     board_objects.append(board_dir / (stem + '.o'))
-for stem in ('AppleARMBacklight', 'ShengBattery'):
+for stem in ('AppleARMBacklight', 'ShengBattery', 'ShengAudioService'):
     compile_cpp(KITS / (stem + '.cpp'), board_dir / (stem + '.o'))
     run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func', f'--globalize-symbol=__GLOBAL__sub_I_{stem}.cpp',
          board_dir / (stem + '.o'), board_dir / (stem + '.late.o')])
     board_objects.append(board_dir / (stem + '.late.o'))
 for stem in ('GeniI2c', 'QcomMdt', 'FatVolume', 'QcomSmem', 'QcomSmp2p', 'QcomGlink', 'QcomQmp', 'QcomRpmh',
-             'ShengBattmgr', 'ShengChargeAuth'):
+             'ShengBattmgr', 'ShengChargeAuth', 'ShengGpr', 'ShengAudioReach', 'LiuqinCs35l41'):
     compile_c(KITS / (stem + '.c'), board_dir / (stem + '.o'))
     board_objects.append(board_dir / (stem + '.o'))
 compile_c(KITS / 'AdspFirmware.c', board_dir / 'AdspFirmware.o', 'bsd/DEVELOPMENT/kern_exec.o.json')
@@ -872,6 +872,15 @@ sources = [
     KITS / 'AdspFirmware.c',
     KITS / 'BatteryProbe.cpp',
     KITS / 'ShengBattery.cpp',
+    KITS / 'AudioProbe.cpp',
+    KITS / 'ShengAudioService.cpp',
+    KITS / 'ShengAudioAbi.h',
+    KITS / 'ShengGpr.c',
+    KITS / 'ShengGpr.h',
+    KITS / 'ShengAudioReach.c',
+    KITS / 'ShengAudioReach.h',
+    KITS / 'LiuqinCs35l41.c',
+    KITS / 'LiuqinCs35l41.h',
     KITS / 'AppleARMBacklight.cpp',
     KITS / 'UsbProbe.cpp',
     KITS / 'GeniI2c.c',

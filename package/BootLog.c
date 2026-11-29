@@ -13,6 +13,7 @@
 #include <IOKit/IOLib.h>
 #include <string.h>
 #include <stdint.h>
+#include "ShengAudioAbi.h"
 
 /* ArmCpu strong hooks required for static arm64e kernel linking (zero DYLD_CHAINED_IMPORT). */
 void (*arm64_platform_sleep_hook)(int boot_cpu) = 0;
@@ -80,6 +81,14 @@ extern volatile int32_t native_adsp_stats[16] __attribute__((weak_import));
 extern volatile int32_t native_battery_stats[16] __attribute__((weak_import));
 extern volatile int32_t native_battery_raw[10] __attribute__((weak_import));
 extern volatile uint32_t native_board_clock[16] __attribute__((weak_import));
+extern volatile int32_t native_audio_stats[16] __attribute__((weak_import));
+extern volatile uint32_t native_audio_amps[4][4] __attribute__((weak_import));
+extern volatile int32_t native_audio_service[8] __attribute__((weak_import));
+extern volatile int32_t native_audio_sync[5] __attribute__((weak_import));
+extern volatile int32_t native_audio_passed __attribute__((weak_import));
+extern volatile uint64_t native_audio_pa __attribute__((weak_import));
+extern volatile uint64_t native_audio_clock[4] __attribute__((weak_import));
+extern const ShengAudioDiag *sheng_audio_diag(void) __attribute__((weak_import));
 extern char native_iokit_busy_text[4][192] __attribute__((weak_import));
 
 /* SHLOG001 v5 on-disk layout (matches UniXNU-sheng/scripts/read-sheng-log.py). */
@@ -383,6 +392,46 @@ static size_t compose_slot(char *out, size_t cap, uint32_t slot, unsigned now, c
                  native_battery_raw[3], native_battery_raw[4], native_battery_raw[5],
                  native_battery_raw[6], (uint32_t)native_battery_raw[7]);
         at = put_line(out, at, cap, row);
+    }
+
+    if (&native_audio_stats && native_audio_stats[0]) {
+        snprintf(row, sizeof row,
+                 "[audio] st=%d dsp=%d ans=%d h=%x tx=%d/%d amps=0x%x/lock=0x%x/err=0x%x smmu=0x%x bus=%x/%x op=%x i2cerr=%d io=%d/%d ms=%d pa=%llx",
+                 native_audio_stats[0], native_audio_stats[1], native_audio_stats[2],
+                 (uint32_t)native_audio_stats[3], native_audio_stats[4], native_audio_stats[5],
+                 (uint32_t)native_audio_stats[6], (uint32_t)native_audio_stats[7], (uint32_t)native_audio_stats[8],
+                 (uint32_t)native_audio_stats[9], (uint32_t)native_audio_stats[10], (uint32_t)native_audio_stats[11],
+                 (uint32_t)native_audio_stats[12], native_audio_stats[13],
+                 native_audio_stats[14] & 0xffff, (native_audio_stats[14] >> 16) & 0xffff,
+                 native_audio_stats[15],
+                 (unsigned long long)(&native_audio_pa ? native_audio_pa : 0ULL));
+        at = put_line(out, at, cap, row);
+        if (&native_audio_amps) {
+            snprintf(row, sizeof row,
+                     "[audio amps] 0:%x/%x/%x/%x 1:%x/%x/%x/%x 2:%x/%x/%x/%x 3:%x/%x/%x/%x",
+                     native_audio_amps[0][0], native_audio_amps[0][1], native_audio_amps[0][2], native_audio_amps[0][3],
+                     native_audio_amps[1][0], native_audio_amps[1][1], native_audio_amps[1][2], native_audio_amps[1][3],
+                     native_audio_amps[2][0], native_audio_amps[2][1], native_audio_amps[2][2], native_audio_amps[2][3],
+                     native_audio_amps[3][0], native_audio_amps[3][1], native_audio_amps[3][2], native_audio_amps[3][3]);
+            at = put_line(out, at, cap, row);
+        }
+        if (&native_audio_service && native_audio_service[0]) {
+            snprintf(row, sizeof row,
+                     "[audio-svc] st=%d open=%d/%d req=%d/%d map=%d peak=%d/%d",
+                     native_audio_service[0], native_audio_service[1], native_audio_service[2],
+                     native_audio_service[3], native_audio_service[4], native_audio_service[5],
+                     native_audio_service[7] & 0xffff, (native_audio_service[7] >> 16) & 0xffff);
+            at = put_line(out, at, cap, row);
+        }
+        if (&sheng_audio_diag && sheng_audio_diag()) {
+            const ShengAudioDiag *d = sheng_audio_diag();
+            snprintf(row, sizeof row,
+                     "[audio-hal] loads=%u vol=%u sets=%u mix=%u writes=%u frames=%u gaps=%u/%u clk=%u/%d",
+                     d->loads, d->volume_milli, d->volume_sets, d->mix_peak,
+                     d->writes, d->frames_total, d->gaps, d->gap_frames,
+                     d->host_clock, d->host_clock_result);
+            at = put_line(out, at, cap, row);
+        }
     }
 
     if (&native_iokit_busy_text && native_iokit_busy_text[0][0]) {

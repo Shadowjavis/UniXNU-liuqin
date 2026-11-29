@@ -44,13 +44,14 @@ gMemoryDescriptor[] = {
   {"TZ STATS",            0xE8800000,  0x01000000,  AddMem,    MEM_RES,      UNCACHEABLE,       Reserv,     UNCACHED_UNBUFFERED_XN},
   {"QTEE",                0xE9B00000,  0x00500000,  AddMem,    MEM_RES,      UNCACHEABLE,       Reserv,     UNCACHED_UNBUFFERED_XN},
   {"TZApps Reserved",     0xEA000000,  0x07400000,  AddMem,    MEM_RES,      UNCACHEABLE,       Reserv,     UNCACHED_UNBUFFERED_XN},
-  {"DXE Heap",            0xF8000000,  0x07C00000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
+  {"Audio DMA",           0xF8000000,  0x00100000,  AddMem,    MEM_RES,      SYS_MEM_CAP,       Reserv,     WRITE_BACK_XN},
+  {"DXE Heap",            0xF8100000,  0x07B00000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
 
   // High DRAM Regions (12GB Xiaomi Pad 6 Pro high bank 0x800000000..0xA80000000;
-  // 7.0 GiB main window 0x840000000..0xA00000000 supports 6.0 GiB owned_memory_size)
+  // 8.5 GiB main window 0x840000000..0xA60000000 supports 8.0 GiB owned_memory_size)
   {"DRAM High Low",       0x800000000, 0x30000000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
   {"HYP Reserved",        0x830000000, 0x10000000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Reserv,     WRITE_BACK_XN},
-  {"DRAM High Main",      0x840000000, 0x1C0000000, AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
+  {"DRAM High Main",      0x840000000, 0x220000000, AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
 
   // Other Memory Regions
   {"IMEM Base",           0x14680000,  0x0002A000,  NoHob,     MMAP_IO,      INITIALIZED,       Conv,       NS_DEVICE},

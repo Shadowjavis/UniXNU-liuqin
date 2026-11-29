@@ -178,7 +178,6 @@ skip_setup_tool = "scripts/seed-data-skip-setup.py"
 panic_screen = true
 kernel_args = [
   "-v",
-  "serial=3",
   "debug=0x14e",
   "kt_fixed_zones=120",
   "-no_slto_panic",
@@ -207,7 +206,7 @@ kernel_args = [
   "cpufreq=4",
   "cpufreq-l3=1",
   "smp=1",
-  "dpu=2",
+  "dpu-scanout=2",
   "gpu-power=9",
   "gpu-metal=1",
   "fb-gpu=1",
@@ -217,10 +216,11 @@ kernel_args = [
   "appsync=1",
   "ci-mps=0",
   "log=1",
-  "build-tag=liuqin-b36",
+  "build-tag=liuqin-b37",
   "usb=1",
   "adsp=2",
   "battery=1",
+  "audio=3",
   "board-clock=3",
   "vsync=120",
   "vsync-fixed=1",
@@ -239,12 +239,14 @@ skip_setup = true
 trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
 wallpapers = ["ipados27", "ipados27-floating"]
 appsync = true
+audio_tool = "scripts/build-sheng-audio-hal.py"
+audio_target = "arm64e-apple-ios27.0"
 
 [payload.adt]
 # Matches Apple iPad17,3 (0x8142) from profiles/os/ipados-27.0.1-24A446/profile.toml.
 chip_id = "8142"
-# 6.0 GiB owned bootstrap window inside verified 12GB DRAM High Main (0x840000000 + 0x1C0000000 = 7.0 GiB).
-owned_memory_size = "0x180000000"
+# 8.0 GiB owned bootstrap window inside verified 12GB DRAM High Main (0x840000000 + 0x220000000 = 8.5 GiB).
+owned_memory_size = "0x200000000"
 packed_data_ramdisk = true
 persistent_data = true
 unique_chip_id = "required"

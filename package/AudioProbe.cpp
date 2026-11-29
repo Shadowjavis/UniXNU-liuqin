@@ -94,8 +94,8 @@ constexpr uint32_t kRcg[2] = {0x2e014, 0x2e27c};
 // TLMM pins (pinctrl-sm8450.c, liuqin-mainline.dts): tertiary MI2S gpio121..124 (mi2s2_*, function 1, 8 mA), I2C gpio56/57 (qup15) and
 // gpio64/65 (qup17), function 1 with pull-up; one active-high reset per amplifier (cs35_reset_gpio).
 constexpr unsigned kI2sPins[] = {121, 122, 123, 124}, kI2cPins[] = {56, 57, 64, 65};
-// sm8450.dtsi q6apmdai: iommus = <&apps_smmu 0x1801 0x0>; 0x1881 / 0x1861 mirror sheng's 0x1081 / 0x1061 (best effort, optional).
-constexpr uint16_t kStreams[] = {0x1801, 0x1881, 0x1861};
+// sm8450.dtsi q6apmdai: iommus = <&apps_smmu 0x1801 0x0>. Do not touch SM8550-only 0x1881/0x1861 SIDs on SM8475.
+constexpr uint16_t kStreams[] = {0x1801};
 // GENI I2C at 400 kHz from 19.2 MHz (i2c-qcom-geni.c): divider 2, high 5, low 11, cycle 22.
 constexpr uint32_t kSclCounters = 5u << 20 | 11u << 10 | 22u, kClkCfg = 2u << 4 | 1u;
 const int16_t kSine[64] = {0, 3212, 6393, 9512, 12539, 15446, 18204, 20787, 23170, 25329, 27245, 28898, 30273, 31356, 32137, 32609,
@@ -292,13 +292,18 @@ bool runProgram(unsigned amp, const Cs35Step *steps, unsigned count, Cs35Run &ru
 // The DSP's audio streams in pass-through (the bypass bank the storage and touch drivers share). Programming a translating context for
 // them reset the board every time (i496 to i502, whatever bank or table): the hypervisor does not let the kernel translate them.
 bool setupSmmu() {
+    unsigned enableSmmu = 1;
+    PE_parse_boot_argn("audio-smmu", &enableSmmu, sizeof enableSmmu);
+    if (!enableSmmu) {native_audio_stats[9] = 0x7000; return true;}
     if (!mapRegion(kSmmu, TB_APPS_SMMU_SIZE, gAudio.smmu)) return false;
     struct smmu_io io = {reinterpret_cast<void *>(gAudio.smmu.va), smmuRd, smmuWr};
     AppsSmmuLock smmuGuard;
     if (!smmuGuard.ready()) return false;
     int32_t result = 0;
     for (unsigned i = 0; i < sizeof kStreams / sizeof *kStreams; ++i) {
+        native_audio_stats[9] = (int32_t)(0x10000 | (i << 8) | result);
         struct smmu_plan plan = smmu_plan_bypass(&io, kStreams[i], gAudio.bufferPa, kBufferBytes);
+        native_audio_stats[9] = (int32_t)(0x20000 | (i << 8) | result);
         const char *e = plan.error ? plan.error : smmu_configure_bypass(&io, &plan, kStreams[i]);
         if (!e) result |= 1 << i;
         else if (!(result >> 8)) result |= smmuErrorCode(e) << 8;
@@ -312,9 +317,8 @@ bool setupSmmu() {
 // uses after boot (the gap 0xCCF80000 to 0xD8000000; audio-pa moves it), mapped write-combined (normal non-cacheable: memset and
 // memcpy need normal memory). The DSP takes it as address | stream index << 32: index 1 of the audio streams (0x1001 & 0xf), as its
 // client sends it; i491 to i495 sent a 36-bit address, whose upper word the DSP read as stream 8 and refused with status 1.
-// liuqin: 0xd0000000 is inside MTE Reserved; the UEFI memory map (MemoryMapLib.c) carves "Audio DMA" 0xF8000000..0xF8100000 out of the
-// bottom of the HLOS DXE heap (conventional in stock uefiplat.cfg, below rmtfs at 0xF8700000) and marks it reserved for this buffer.
-constexpr uint64_t kLowBuffer = 0xf8000000ULL;
+// liuqin: 0xf8000000 triggered an EL1 SError on b42, whereas 0xfc000000 (clean HLOS DXE heap above rmtfs 0xf8700000) passed memset cleanly on b42p.
+constexpr uint64_t kLowBuffer = 0xfc000000ULL;
 bool setupBuffer() {
     uint64_t pa = kLowBuffer;
     PE_parse_boot_argn("audio-pa", &pa, sizeof pa);
@@ -1105,7 +1109,6 @@ bool publishService() {
     const uint64_t start = nowMs();
     stage(10);
     if (!setupBuffer() || !setupShared()) {fail(10); return;}
-    if (!setupSmmu()) {fail(11); return;}
     stage(20);
     uintptr_t reset[CS35_AMPS] = {};
     if (!setupPins(true, reset)) {fail(20); return;}
@@ -1121,6 +1124,7 @@ bool publishService() {
     if (!waitUp(60000)) {fail(51); return;}
     stage(51);
     if (!dspReady()) return;
+    if (!setupSmmu()) {fail(11); return;}
     stage(52);
     if (!openGraphs()) return;
     stage(56);

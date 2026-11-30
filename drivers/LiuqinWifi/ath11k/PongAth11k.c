@@ -179,7 +179,7 @@ __attribute__((weak)) int nw_wifi_tx_packet(void *context, size_t length, nw_pac
         return -EINVAL;
     }
     uint8_t buf[2048];
-    if (reader(context, buf, length) != 0) {
+    if (reader(context, 0, buf, length) != 0) {
         if (release) release(context);
         return -EIO;
     }

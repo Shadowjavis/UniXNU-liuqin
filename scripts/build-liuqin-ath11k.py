@@ -132,6 +132,7 @@ def main():
     for old, new in (
         ('static int ath11k_pci_init(void)', 'int pong_ath11k_pci_init(void)'),
         ('static void ath11k_pci_exit(void)', 'void pong_ath11k_pci_exit(void)'),
+        ('module_exit(ath11k_pci_exit);', 'module_exit(pong_ath11k_pci_exit);'),
     ):
         if pc.count(old) != 1:
             raise RuntimeError('Linux PCI entry differs: ' + old)

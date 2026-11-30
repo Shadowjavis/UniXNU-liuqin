@@ -110,7 +110,7 @@ struct Window {
  uint32_t r(size_t o) const {uint32_t x=*reinterpret_cast<volatile uint32_t *>(v+o);__asm__ volatile("dmb oshld":::"memory");return x;}
  void w(size_t o,uint32_t x) { *reinterpret_cast<volatile uint32_t *>(v+o)=x;__asm__ volatile("dsb oshst":::"memory");}
 };
-Window gcc,tlmm,parf,phy,dbi,atu,cfg,bar,smmu,gic,db;
+Window gcc,tlmm,parf,phy,dbi,atu,cfg,bar,smmu,db;
 Window pmicCore,pmicConfig,pmicObserver;
 unsigned pmicChannels;
 IOBufferMemoryDescriptor *arena,*tables,*msiPage;

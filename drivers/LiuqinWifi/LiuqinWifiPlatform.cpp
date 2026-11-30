@@ -539,7 +539,7 @@ void dmaSync(uint64_t bus,size_t n,int) {if(bus<Iova+4096||bus-(Iova+4096)>=Aren
 void *alloc(size_t n) {if(n>SIZE_MAX-16)return nullptr;auto p=static_cast<uint8_t *>(IOMallocData(n+16));if(!p)return nullptr;*reinterpret_cast<size_t *>(p)=n+16;return p+16;}
 void freeHeap(void *p) {if(p){auto b=static_cast<uint8_t *>(p)-16;IOFreeData(b,*reinterpret_cast<size_t *>(b));}}
 void halt() {stopped=1;if(hostMmioReady){dbi.w(MsiEnable,0);parf.w(0x22c,0);}if(tlmm.v)pin(94,1u|1u<<9,0);IOLog("LiuqinWifi: worker stopped; DMA retained until reset\n");thread_terminate(current_thread());thread_block(THREAD_CONTINUE_NULL);__builtin_unreachable();}
-void poll() {if(nw_wifi_firmware_error()){log(3,"QCA6490 firmware failed; stop dispatcher and preserve normal iOS boot");halt();}if(initDeadline&&now()>initDeadline){log(3,"firmware initialization exceeded deadline");halt();}if(dmaOwned){unsigned fs=smmu.r(cbOffset+0x58);if(fs&0xc00001fe){IOLog("PongWifi: owned SMMU fault=%x FAR=%x%08x FSYNR0=%x\n",fs,smmu.r(cbOffset+0x64),smmu.r(cbOffset+0x60),smmu.r(cbOffset+0x68));halt();}}}
+void poll() {native_wifi_stats[4]=(int32_t)__atomic_load_n(&msiArrivals,__ATOMIC_RELAXED);if(nw_wifi_firmware_error()){log(3,"QCA6490 firmware failed; stop dispatcher and preserve normal iOS boot");halt();}if(initDeadline&&now()>initDeadline){log(3,"firmware initialization exceeded deadline");halt();}if(dmaOwned){unsigned fs=smmu.r(cbOffset+0x58);if(fs&0xc00001fe){IOLog("PongWifi: owned SMMU fault=%x FAR=%x%08x FSYNR0=%x\n",fs,smmu.r(cbOffset+0x64),smmu.r(cbOffset+0x60),smmu.r(cbOffset+0x68));halt();}}}
 void sleep(unsigned ms) {while(ms){poll();unsigned part=ms>100?100:ms;IOSleep(part);ms-=part;}poll();}
 int fwGet(const char *path,const uint8_t **data,size_t *size) {
  const char *name=path;for(const char *p=path;*p;p++)if(*p=='/')name=p+1;
@@ -652,7 +652,16 @@ void worker(void *,wait_result_t) {
  {static const lx_platform platform={now,sleep,poll,log,halt,alloc,freeHeap,dmaAlloc,dmaFree,dmaMap,dmaSync,fwGet,nullptr,nullptr,nullptr,nullptr,nullptr};
   static nw_board board;board={const_cast<uint8_t *>(bar.v),0x200000,0x1103,uint16_t(msiCap),800,cfgRead,cfgWrite,msiTarget,mapPhys,0};
   if(cfgWrite(4,2,6)){native_wifi_stats[0]=-5;goto done;}
-  initDeadline=now()+90000;int r=nw_wifi_start(&platform,&board);if(r){native_wifi_stats[0]=-6;native_wifi_stats[1]=r;char m[64];snprintf(m,sizeof m,"ath11k start failed=%d",r);fail(m);goto done;}
+  initDeadline=now()+90000;int r=nw_wifi_start(&platform,&board);if(r){
+   native_wifi_stats[0]=-6;native_wifi_stats[1]=r;
+   native_wifi_stats[4]=(int32_t)__atomic_load_n(&msiArrivals,__ATOMIC_RELAXED);
+   char m[192];
+   snprintf(m,sizeof m,"ath11k start failed=%d msi=%u dbi_msi=%x parf_st=%x ee=%x bhi_st=%x err=%x dbg=%x/%x mhi_st=%x fsr=%x",
+    r,unsigned(native_wifi_stats[4]),dbi.r(MsiStatus),parf.r(0x224),
+    bar.r(0x128),bar.r(0x12c),bar.r(0x130),bar.r(0x134),bar.r(0x138),bar.r(0x148),
+    dmaOwned?smmu.r(cbOffset+0x58):0u);
+   fail(m);goto done;
+  }
  }
  native_wifi_stats[0] = 6;
  {bool net=false,irqSeen=false;for(;;){

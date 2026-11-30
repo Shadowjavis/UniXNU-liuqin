@@ -257,9 +257,10 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
     (out / 'nw_sta_pong.c').write_text(sta)
 
     common_sources = [
-        'src/nw_crypto.c', 'src/nw_mac80211.c', 'src/nw_net.c', 'src/nw_pci.c',
-        'src/nw_qrtr.c', 'src/nw_qrtr_mhi.c', 'src/nw_sta.c', 'src/nw_events.c',
-        'src/nw_control.c', 'shim/src/lx_rt.c', 'shim/src/mhi_hook.c',
+        'src/nw_crypto.c', 'src/nw_mac80211.c', 'src/nw_net.c', 'src/nw_netdev.c',
+        'src/nw_pci.c', 'src/nw_qrtr.c', 'src/nw_qrtr_mhi.c', 'src/nw_sta.c',
+        'src/nw_events.c', 'src/nw_control.c', 'src/nw_control_wire.c',
+        'shim/src/lx_rt.c', 'shim/src/mhi_hook.c',
     ]
     jobs += [
         ((out / 'nw_sta_pong.c') if n == 'src/nw_sta.c'
@@ -268,6 +269,7 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
          out / ('shared_' + Path(n).stem + '.o'), [])
         for n in common_sources
     ]
+    jobs += [(linux / 'lib/rbtree.c', out / 'rbtree.o', [])]
     jobs += [(linux / ('drivers/soc/qcom/' + n + '.c'), out / (n + '.o'), []) for n in ('qmi_interface', 'qmi_encdec')]
     jobs += [(device / 'drivers/LiuqinWifi/ath11k/PongAth11k.c', out / 'PongAth11k.o', [])]
 

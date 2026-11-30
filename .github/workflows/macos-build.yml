@@ -227,7 +227,8 @@ jobs:
             include/net \
             include/uapi/linux \
             include/kunit \
-            include/crypto
+            include/crypto \
+            lib
 
       - name: Build arm64e iPadOS 27 kernel & MH_FILESET prelink
         id: kernel

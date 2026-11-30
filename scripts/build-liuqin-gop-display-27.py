@@ -691,7 +691,7 @@ tm_bytes = tm_fw.read_bytes()
 (board_dir / 'NvtFirmwareTm.c').write_text(
     '/* Generated vendor TM touch firmware; build output only. */\n#include <stdint.h>\n'
     f'const uint32_t native_touch_firmware_tm_size = {len(tm_bytes)};\n'
-    f'const uint8_t native_touch_firmware_tm[{len(tm_bytes)}] = {{' +
+    f'__attribute__((section("__DATA,__firmware"))) const uint8_t native_touch_firmware_tm[{len(tm_bytes)}] = {{' +
     ','.join(str(b) for b in tm_bytes) + '};\n'
 )
 compile_c(board_dir / 'NvtFirmwareTm.c', board_dir / 'NvtFirmwareTm.o')

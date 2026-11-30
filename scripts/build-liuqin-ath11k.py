@@ -236,7 +236,7 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
     resource = subprocess.check_output([clang, '-print-resource-dir'], text=True).strip() + '/include'
     overlay = device / 'drivers/LiuqinWifi/ath11k/compat'
     flags = [
-        '-target', 'arm64e-apple-ios27.0', '-mkernel', '-O2', '-g0', '-ffreestanding',
+        '-target', 'arm64e-apple-ios27.0', '-mkernel', '-Os', '-g0', '-ffreestanding',
         '-fno-builtin', '-fno-common', '-fno-strict-aliasing', '-fwrapv', '-fno-stack-protector',
         '-fno-delete-null-pointer-checks', '-mgeneral-regs-only', '-std=gnu11',
         '-Wno-incompatible-pointer-types', '-Wno-error', '-Wno-unused-value',

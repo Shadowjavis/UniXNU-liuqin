@@ -688,6 +688,8 @@ extern "C" void PongWifiRandom(void *p,size_t n) {while(n){unsigned part=n>4096?
 extern "C" void sheng_wifi_wake(void) {signalWorker();}
 extern "C" int sheng_wifi_file(const char *,const uint8_t **,size_t *) {return -1;}
 extern "C" void native_wifi_logf(int level,const char *fmt,...) {char line[256];va_list a;va_start(a,fmt);vsnprintf(line,sizeof line,fmt,a);va_end(a);log(level,line);}
+extern "C" __attribute__((weak)) int boot_kthread_report(const char *,char *out,unsigned size) {if(out&&size)out[0]=0;return -1;}
+extern "C" __attribute__((weak)) unsigned boot_cpu_kick(char *out,unsigned size) {if(out&&size)out[0]=0;return 0;}
 extern "C" void liuqin_wifi_start_optional(void) {
  uint32_t enabled=0;if(!PE_parse_boot_argn("wifi",&enabled,sizeof enabled)||!enabled)return;
  static uint32_t started;if(__atomic_exchange_n(&started,1,__ATOMIC_ACQ_REL))return;

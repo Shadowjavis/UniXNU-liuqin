@@ -503,22 +503,11 @@ bool isolation() {
  if(built!=ArmSmmu4KSuccess)return fail("WiFi native4K page tables failed");
  IOLog("PongWifi: %luMiB wired DMA mapped from %lu spans, %lu native4K table pages\n",(unsigned long)(ArenaBytes>>20),(unsigned long)(count-1),(unsigned long)br.table_pages);
 
- ArmSmmu4KContextConfig cc={};cc.lower=&bc;cc.lower_tables=&br;cc.id0=smmu.r(0x20);cc.id2=smmu.r(0x28);cc.asid=0x1c01;cc.coherent_walk=1;cc.polled_faults=1;
- // APPSSMMU on this board retains TBI0/TBI1 (TCR2=0x38071). All
- // admitted WLAN IOVAs are untagged low32, so request that policy explicitly
- // rather than rejecting its real readback or weakening context validation.
- cc.ignore_top_byte=1;
- // APPSSMMU retains ASIDPNE=0 (SCTLR=0x27). SID1c01 is also our
- // globally distinct ASID; request this actual shared-ASID policy rather
- // than demanding the unsupported private-ASID bit or masking readback.
- cc.shared_asid=1;
+ ArmSmmu4KContextConfig cc={};cc.lower=&bc;cc.lower_tables=&br;cc.id0=smmu.r(0x20);cc.id2=smmu.r(0x28);cc.asid=0x1c01;cc.coherent_walk=1;
  clean(tv,br.table_pages*4096);__asm__ volatile("dsb sy":::"memory");
- // Nothing's arm_smmu_write_context_bank requires TCR2/TCR BEFORE TTBR:
- // TCR2.AS controls access to ASID[15:8]. The old adapter wrote SID1c01's
- // ASID while AS was still reset, losing its upper byte on readback.
- // Reuse the native4K programming primitive already used by the GPU, which
- // verifies the disabled image, synchronizes TLBs, then enables the bank.
- ArmSmmu4KIo io={nullptr,smmu.n,smmuRead32,smmuRead64,smmuWrite32,smmuWrite64,smmuBarrier,1};
+ // ArmSmmu4KProgramDisabledContext writes TCR2/TCR before TTBR and accepts
+ // APPSSMMU TBI0/TBI1 (0x60) and ASIDPNE=0 (0x1000) readback automatically.
+ ArmSmmu4KIo io={nullptr,smmu.n,smmuRead32,smmuRead64,smmuWrite32,smmuWrite64,smmuBarrier};
  ArmSmmu4KProgramResult programmed={};
  const auto status=ArmSmmu4KProgramDisabledContext(&io,plan.bank,&cc,20000,&programmed);
  if(status!=ArmSmmu4KSuccess) {
@@ -603,7 +592,7 @@ int fwGet(const char *path,const uint8_t **data,size_t *size) {
     fwCacheCount++;
    }
    *data = buf; *size = len;
-   native_wifi_stats[5]++;
+   __atomic_fetch_add(&native_wifi_stats[5], 1, __ATOMIC_RELAXED);
    char msg[96]; snprintf(msg, sizeof msg, "fw %s (%zuB)", rel, len); wifiLogAppend(msg);
    return 0;
   }
@@ -660,8 +649,8 @@ void worker(void *,wait_result_t) {
  log(6,"DesignWare MSI receiver armed on liuqin PCIe0 SPI140");
  blocks[0]={0,uint32_t(ArenaBytes),false};blockCount=1;
  native_wifi_stats[0] = 5;
- {static const lx_platform platform={now,sleep,poll,log,halt,alloc,freeHeap,dmaAlloc,dmaFree,dmaMap,dmaSync,fwGet};
-  static nw_board board;board={const_cast<uint8_t *>(bar.v),0x200000,0x1103,uint16_t(msiCap),800,cfgRead,cfgWrite,msiTarget,mapPhys};
+ {static const lx_platform platform={now,sleep,poll,log,halt,alloc,freeHeap,dmaAlloc,dmaFree,dmaMap,dmaSync,fwGet,nullptr,nullptr,nullptr,nullptr,nullptr};
+  static nw_board board;board={const_cast<uint8_t *>(bar.v),0x200000,0x1103,uint16_t(msiCap),800,cfgRead,cfgWrite,msiTarget,mapPhys,0};
   if(cfgWrite(4,2,6)){native_wifi_stats[0]=-5;goto done;}
   initDeadline=now()+90000;int r=nw_wifi_start(&platform,&board);if(r){native_wifi_stats[0]=-6;native_wifi_stats[1]=r;char m[64];snprintf(m,sizeof m,"ath11k start failed=%d",r);fail(m);goto done;}
  }

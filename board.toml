@@ -178,8 +178,6 @@ dram_size = "0x80000000"
 skip_setup_tool = "scripts/seed-data-skip-setup.py"
 panic_screen = true
 kernel_args = [
-  "-v",
-  "debug=0x14e",
   "kt_fixed_zones=120",
   "-no_slto_panic",
   "use_contiguous_hint=0",
@@ -218,7 +216,7 @@ kernel_args = [
   "appsync=1",
   "ci-mps=0",
   "log=1",
-  "build-tag=liuqin-b65",
+  "build-tag=liuqin-b67",
   "usb=1",
   "adsp=2",
   "battery=1",

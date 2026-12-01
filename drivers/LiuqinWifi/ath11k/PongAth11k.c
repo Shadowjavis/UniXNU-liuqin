@@ -6,6 +6,7 @@
 #include "nw_wifi.h"
 #include "nw_mac80211.h"
 #include "nw_sta.h"
+#include "nw_events.h"
 #include "nw_qrtr.h"
 #include <net/mac80211.h>
 #include "core.h"
@@ -62,9 +63,10 @@ void pong_ath11k_mhi_failed(struct mhi_controller *controller, int reason)
         lx_log(3, "WMI before firmware stop: #%u command=0x%x", i + 1, last_wmi[i % ARRAY_SIZE(last_wmi)]);
 }
 static void receive(struct ieee80211_hw *hw, struct sk_buff *skb) { (void)hw; nw_sta_rx(skb); }
+static void rx_flush(void) { if (nw_events.rx_flush) nw_events.rx_flush(); }
 static void scanned(struct ieee80211_hw *hw, bool aborted) { (void)hw; nw_sta_scan_done(aborted); }
 static const struct nw_wifi_hooks hooks = {
-    .registered = registered, .rx = receive, .scan_done = scanned,
+    .registered = registered, .rx = receive, .rx_flush = rx_flush, .scan_done = scanned,
     .beacon_loss = nw_sta_link_lost, .eapol_status = nw_sta_eapol_status,
 };
 
@@ -115,6 +117,7 @@ int nw_wifi_step(void)
     }
     if (firmware_error) return firmware_error;
     nw_sta_run();
+    if (frames != nw_wifi_stats.frames) rx_flush();
     return frames != nw_wifi_stats.frames || nw_sta_tx_pending();
 }
 void nw_wifi_stop(void)

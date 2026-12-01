@@ -118,7 +118,17 @@ uint8_t *arenaVa; uint64_t tablePa,msiPa; uint64_t cbOffset;
 unsigned pcieCap,msiCap; volatile uint32_t stopped,wake,msiArrivals; bool dmaOwned,hostMmioReady;
 uint64_t initDeadline;
 uint64_t now() {uint64_t ns=0;absolutetime_to_nanoseconds(mach_absolute_time(),&ns);return ns/1000000;}
-void log(int level,const char *s) {if(level<7){IOLog("LiuqinWifi[%d]: %s\n",level,s);if(level<=6)wifiLogAppend(s);}}
+bool hasSub(const char *s,const char *p) {
+ if(!s||!p)return false;
+ size_t n=strlen(p);
+ for(;*s;++s)if(!strncmp(s,p,n))return true;
+ return false;
+}
+void log(int level,const char *s) {
+ if(level<7){IOLog("LiuqinWifi[%d]: %s\n",level,s);if(level<=6)wifiLogAppend(s);return;}
+ if(initDeadline&&s&&(hasSub(s,"EE")||hasSub(s,"SBL")||hasSub(s,"BHI")||hasSub(s,"AMSS")||hasSub(s,"RDDM")||hasSub(s,"System")||hasSub(s,"Mission")||hasSub(s,"Ready")||hasSub(s,"M0")||hasSub(s,"err")||hasSub(s,"ERR")||hasSub(s,"fail")||hasSub(s,"State")||hasSub(s,"state")))
+  wifiLogAppend(s);
+}
 bool fail(const char *s) {log(3,s);return false;}
 void clean(void *p,size_t n) {uintptr_t a=reinterpret_cast<uintptr_t>(p)&~uintptr_t(63),e=reinterpret_cast<uintptr_t>(p)+n;for(;a<e;a+=64)__asm__ volatile("dc civac,%0"::"r"(a):"memory");__asm__ volatile("dsb sy":::"memory");}
 bool wait(Window &w,size_t o,uint32_t mask,uint32_t value,unsigned ms) {uint64_t end=now()+ms;do {if((w.r(o)&mask)==value)return true;IOSleep(1);}while(now()<end);return false;}
@@ -642,23 +652,29 @@ void worker(void *,wait_result_t) {
  dbi.w(MsiEnable,0);dbi.w(MsiMask,~0u);dbi.w(MsiStatus,~0u);
  dbi.w(MsiAddressLo,unsigned(Iova+0x40));dbi.w(MsiAddressHi,unsigned((Iova+0x40)>>32));
  parf.w(0x22c,0);parf.w(0x228,ParfMsi0);
- {uint32_t ctl=0;uint64_t route=0;
-  if(armcpu_spi_attach(PcieGlobalIntid,false,irq,nullptr,&ctl,&route)){native_wifi_stats[0]=-4;fail("PCIe0 SPI140 MSI receiver attach failed");goto done;}}
+ {uint32_t ctl=0,ctl1=0;uint64_t route=0,route1=0;
+  if(armcpu_spi_attach(PcieGlobalIntid,false,irq,nullptr,&ctl,&route)){native_wifi_stats[0]=-4;fail("PCIe0 SPI140 MSI receiver attach failed");goto done;}
+  armcpu_spi_attach(PcieGlobalIntid+1,false,irq,nullptr,&ctl1,&route1);
+  char im[112];snprintf(im,sizeof im,"SPI140 ctl=%x rt=%llx SPI141 ctl=%x rt=%llx",ctl,route,ctl1,route1);wifiLogAppend(im);}
  dbi.w(MsiMask,0);dbi.w(MsiEnable,~0u);parf.w(0x22c,ParfMsi0);
- log(6,"DesignWare MSI receiver armed on liuqin PCIe0 SPI140");
+ log(6,"DesignWare MSI receiver armed on liuqin PCIe0 SPI140+141");
  blocks[0]={0,uint32_t(ArenaBytes),false};blockCount=1;
  native_wifi_stats[0] = 5;
  {static const lx_platform platform={now,sleep,poll,log,halt,alloc,freeHeap,dmaAlloc,dmaFree,dmaMap,dmaSync,fwGet,nullptr,nullptr,nullptr,nullptr,nullptr};
   static nw_board board;board={const_cast<uint8_t *>(bar.v),0x200000,0x1103,uint16_t(msiCap),800,cfgRead,cfgWrite,msiTarget,mapPhys,0};
   if(cfgWrite(4,2,6)){native_wifi_stats[0]=-5;goto done;}
-  initDeadline=now()+90000;int r=nw_wifi_start(&platform,&board);if(r){
+  const uint64_t t0=now();
+  initDeadline=t0+90000;int r=nw_wifi_start(&platform,&board);if(r){
    native_wifi_stats[0]=-6;native_wifi_stats[1]=r;
    native_wifi_stats[4]=(int32_t)__atomic_load_n(&msiArrivals,__ATOMIC_RELAXED);
-   char m[192];
-   snprintf(m,sizeof m,"ath11k start failed=%d msi=%u dbi_msi=%x parf_st=%x ee=%x bhi_st=%x err=%x dbg=%x/%x mhi_st=%x fsr=%x",
-    r,unsigned(native_wifi_stats[4]),dbi.r(MsiStatus),parf.r(0x224),
-    bar.r(0x128),bar.r(0x12c),bar.r(0x130),bar.r(0x134),bar.r(0x138),bar.r(0x148),
-    dmaOwned?smmu.r(cbOffset+0x58):0u);
+   const uint32_t bhiOff=bar.r(0x124),bhieOff=bar.r(0x128);
+   char m[220];
+   snprintf(m,sizeof m,"ath11k fail=%d dt=%llums msi=%u dbi=%x parf=%x mhi_st=%x bhiOff=%x bhieOff=%x ee=%x bhi_st=%x bhi_err=%x",
+    r,now()-t0,unsigned(native_wifi_stats[4]),dbi.r(MsiStatus),parf.r(0x224),bar.r(0x148),
+    bhiOff,bhieOff,
+    (bhiOff&&bhiOff<0x100000)?bar.r(bhiOff+0x28):0xffffffffu,
+    (bhiOff&&bhiOff<0x100000)?bar.r(bhiOff+0x2c):0xffffffffu,
+    (bhiOff&&bhiOff<0x100000)?bar.r(bhiOff+0x30):0xffffffffu);
    fail(m);goto done;
   }
  }

@@ -43,7 +43,20 @@ static size_t gWifiLogLen;
 void wifiLogAppend(const char *s) {
     if (!s || !*s) return;
     size_t len = strlen(s);
-    if (gWifiLogLen + len + 2 >= sizeof(native_liuqin_wifi_log)) return;
+    if (len + 2 >= sizeof(native_liuqin_wifi_log)) return;
+    if (gWifiLogLen + len + 2 >= sizeof(native_liuqin_wifi_log)) {
+        // Keep the newest lines so wifid/Settings wifi-net ioctls are never dropped.
+        size_t drop = gWifiLogLen / 2;
+        while (drop < gWifiLogLen && native_liuqin_wifi_log[drop] != '\n') ++drop;
+        if (drop < gWifiLogLen) ++drop;
+        if (drop < gWifiLogLen) {
+            memmove(native_liuqin_wifi_log, native_liuqin_wifi_log + drop, gWifiLogLen - drop);
+            gWifiLogLen -= drop;
+        } else {
+            gWifiLogLen = 0;
+        }
+        native_liuqin_wifi_log[gWifiLogLen] = '\0';
+    }
     memcpy(native_liuqin_wifi_log + gWifiLogLen, s, len);
     gWifiLogLen += len;
     native_liuqin_wifi_log[gWifiLogLen++] = '\n';
@@ -125,7 +138,11 @@ bool hasSub(const char *s,const char *p) {
  return false;
 }
 void log(int level,const char *s) {
- if(level<7){IOLog("LiuqinWifi[%d]: %s\n",level,s);if(level<=6)wifiLogAppend(s);return;}
+ if(level<7){
+  IOLog("LiuqinWifi[%d]: %s\n",level,s);
+  if(level<=6&&s&&!hasSub(s,"wifi: frame ")&&!hasSub(s,"wifi: beacon "))wifiLogAppend(s);
+  return;
+ }
  if(initDeadline&&s&&(hasSub(s,"EE")||hasSub(s,"SBL")||hasSub(s,"BHI")||hasSub(s,"AMSS")||hasSub(s,"RDDM")||hasSub(s,"System")||hasSub(s,"Mission")||hasSub(s,"Ready")||hasSub(s,"M0")||hasSub(s,"err")||hasSub(s,"ERR")||hasSub(s,"fail")||hasSub(s,"State")||hasSub(s,"state")))
   wifiLogAppend(s);
 }
@@ -637,8 +654,20 @@ void irq(void *) {
  if(empty>=64){dbi.w(MsiEnable,0);parf.w(0x22c,parf.r(0x22c)&~ParfMsi0);}
  signalWorker();
 }
+void publishMacDT(const uint8_t m[6]) {
+ if(auto chosen=IORegistryEntry::fromPath("/chosen",gIODTPlane)) {
+  chosen->setProperty("mac-address-wifi0",const_cast<uint8_t *>(m),6);
+  chosen->release();
+ }
+ if(auto wlan=IORegistryEntry::fromPath("/arm-io/wlan",gIODTPlane)) {
+  wlan->setProperty("local-mac-address",const_cast<uint8_t *>(m),6);
+  wlan->release();
+ }
+}
 void worker(void *,wait_result_t) {
  thread_set_thread_name(current_thread(), "liuqin-wifi");
+ // Publish MAC into /chosen before wifid/MobileGestalt starts (matches UniXNU-sheng WifiProbe.cpp).
+ {static const uint8_t kEarlyMac[6]={0x00,0x03,0x7f,0x12,0xbe,0x80};publishMacDT(kEarlyMac);}
  native_wifi_stats[0] = 1;
  // UFS owns another SID on the same APPSSMMU: serialize initial bank lease.
  unsigned n=0;for(;n<180&&!pong_ufs_ready();n++)IOSleep(500);
@@ -694,7 +723,7 @@ void worker(void *,wait_result_t) {
      initDeadline=0;net=true;native_wifi_stats[0]=10;
      native_wifi_stats[11]=(int32_t)((uint32_t)st.mac[0]<<16|(uint32_t)st.mac[1]<<8|st.mac[2]);
      native_wifi_stats[12]=(int32_t)((uint32_t)st.mac[3]<<16|(uint32_t)st.mac[4]<<8|st.mac[5]);
-     auto chosen=IORegistryEntry::fromPath("/chosen",gIODTPlane);if(chosen){chosen->setProperty("mac-address-wifi0",st.mac,6);chosen->release();}
+     publishMacDT(st.mac);
      void *handle=OSMetaClass::preModLoad(g_kernel_kmod_info.name);if(!handle)goto done;
      native_wifi_net_static_init();if(OSMetaClass::postModLoad(handle)!=kIOReturnSuccess)goto done;
      sheng_wifi_net_start(st.mac);log(6,"QCA6490 station ready; starting actual scan");nw_wifi_scan(nullptr,0);

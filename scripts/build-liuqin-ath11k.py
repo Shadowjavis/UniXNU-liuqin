@@ -254,6 +254,25 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
     begin = sta.index('static void make_nonce(u8 *out) {')
     end = sta.index('static void derive_ptk(void)', begin)
     sta = sta[:begin] + 'extern void PongWifiRandom(void *, size_t);\nstatic void make_nonce(u8 *out) { PongWifiRandom(out, 32); }\n' + sta[end:]
+    # ath11k (non-MLO) implements .bss_info_changed instead of .link_info_changed / .vif_cfg_changed.
+    # Route both calls through bss_info_changed when the MLO callbacks are NULL to avoid jumping to 0x0 on join.
+    bss_helpers = (
+        'static inline void nw_link_info_changed(struct ieee80211_hw *hw, struct ieee80211_vif *vif, '
+        'struct ieee80211_bss_conf *info, u64 changed) {\n'
+        '    if (g_ops->link_info_changed) g_ops->link_info_changed(hw, vif, info, changed);\n'
+        '    else if (g_ops->bss_info_changed) g_ops->bss_info_changed(hw, vif, info, changed);\n'
+        '}\n'
+        'static inline void nw_vif_cfg_changed(struct ieee80211_hw *hw, struct ieee80211_vif *vif, u64 changed) {\n'
+        '    if (g_ops->vif_cfg_changed) g_ops->vif_cfg_changed(hw, vif, changed);\n'
+        '    else if (g_ops->bss_info_changed) g_ops->bss_info_changed(hw, vif, &vif->bss_conf, changed);\n'
+        '}\n'
+    )
+    marker = 'static int add_station(void) {'
+    assert marker in sta, 'nw_sta.c add_station marker missing'
+    sta = sta.replace(marker, bss_helpers + marker, 1)
+    assert 'g_ops->link_info_changed(' in sta and 'g_ops->vif_cfg_changed(' in sta
+    sta = sta.replace('g_ops->link_info_changed(', 'nw_link_info_changed(')
+    sta = sta.replace('g_ops->vif_cfg_changed(', 'nw_vif_cfg_changed(')
     (out / 'nw_sta_pong.c').write_text(sta)
 
     common_sources = [

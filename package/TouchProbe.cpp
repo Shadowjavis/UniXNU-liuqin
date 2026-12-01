@@ -43,6 +43,7 @@ volatile uint32_t native_touch_stage_req, native_touch_stage_done, native_touch_
     native_touch_valid, native_touch_contacts, native_touch_hid_reports;
 volatile int native_touch_error;
 volatile int native_touch_last_x = -1, native_touch_last_y = -1;
+volatile uint32_t native_touch_diag[8]; // [0]=ver [1]=pid [2]=absX [3]=absY [4]=is16bit [5]=rawX [6]=rawY [7]=pkt0_3
 // Latest finger set for the HID digitizer source (see NativeHidInput); sequence is odd while being written.
 volatile uint32_t native_touch_seq;
 volatile uint32_t native_touch_count;
@@ -901,8 +902,21 @@ static void touchThread(void *, wait_result_t) {
         s->vals[19] = info.pid;
         s->vals[20] = info.x_num;
         s->vals[21] = info.y_num;
-        const unsigned absXMax = (info.abs_x_max >= 100 && info.abs_x_max <= 4096) ? (unsigned)info.abs_x_max * 10u : (unsigned)TB_PANEL_X_MAX;
-        const unsigned absYMax = (info.abs_y_max >= 100 && info.abs_y_max <= 4096) ? (unsigned)info.abs_y_max * 10u : (unsigned)TB_PANEL_Y_MAX;
+        // Standard Novatek NT36xxx 6-byte coordinate packets use 12-bit packed X/Y when abs_max <= 4096
+        // (1800 x 2880 on liuqin: X = (p[1]<<4)|(p[3]>>4), Y = (p[2]<<4)|(p[3]&0xF)), and 16-bit big-endian
+        // only when firmware reports super-resolution coordinates (> 4096).
+        const bool is16Bit = (info.abs_x_max > 4096u || info.abs_y_max > 4096u);
+        const unsigned absXMax = is16Bit
+            ? (info.abs_x_max >= 100u ? (unsigned)info.abs_x_max : (unsigned)TB_PANEL_X_MAX)
+            : (info.abs_x_max >= 100u && info.abs_x_max <= 4096u ? (unsigned)info.abs_x_max : 1800u);
+        const unsigned absYMax = is16Bit
+            ? (info.abs_y_max >= 100u ? (unsigned)info.abs_y_max : (unsigned)TB_PANEL_Y_MAX)
+            : (info.abs_y_max >= 100u && info.abs_y_max <= 4096u ? (unsigned)info.abs_y_max : 2880u);
+        native_touch_diag[0] = info.fw_ver;
+        native_touch_diag[1] = info.pid;
+        native_touch_diag[2] = absXMax;
+        native_touch_diag[3] = absYMax;
+        native_touch_diag[4] = is16Bit ? 1u : 0u;
         native_touch_stage_done = 4;
         rows(*s);
         mark(*s, 11);
@@ -913,8 +927,8 @@ static void touchThread(void *, wait_result_t) {
         initPathTrace();
         const bool irqArmed = !pollOnly && armTouchIrq(*s);
         armSpiEngineIrq(*s);
-        IOLog("liuqin touch: ready fw=%s ver=0x%02x pid=0x%04x %ux%u abs=%ux%u irq=%u\n",
-              chosenFw, info.fw_ver, info.pid, info.x_num, info.y_num, absXMax, absYMax, irqArmed ? 1u : 0u);
+        IOLog("liuqin touch: ready fw=%s ver=0x%02x pid=0x%04x %ux%u abs=%ux%u bit16=%u irq=%u\n",
+              chosenFw, info.fw_ver, info.pid, info.x_num, info.y_num, absXMax, absYMax, is16Bit ? 1u : 0u, irqArmed ? 1u : 0u);
         uint32_t seen = gTouchIrqEvents;
         unsigned prevCount = 0;
         uint64_t liftGuardTicks = 0;
@@ -966,18 +980,34 @@ static void touchThread(void *, wait_result_t) {
                 if (id == 0 || id > 10) continue;
                 const uint8_t st = static_cast<uint8_t>(pkt[pos] & 0x07);
                 if (st != 1 && st != 2) continue;
-                unsigned rawX = (static_cast<unsigned>(pkt[pos + 1]) << 8) | pkt[pos + 2];
-                unsigned rawY = (static_cast<unsigned>(pkt[pos + 3]) << 8) | pkt[pos + 4];
-                if (rawX >= absXMax || rawY >= absYMax) continue;
-                // Scale into TB_PANEL_X_MAX x TB_PANEL_Y_MAX (18000 x 28800) if firmware reports a different range.
-                int scaledX = (absXMax == TB_PANEL_X_MAX) ? (int)rawX : (int)((uint64_t)rawX * TB_PANEL_X_MAX / absXMax);
-                int scaledY = (absYMax == TB_PANEL_Y_MAX) ? (int)rawY : (int)((uint64_t)rawY * TB_PANEL_Y_MAX / absYMax);
+                unsigned rawX, rawY, area;
+                if (is16Bit) {
+                    rawX = (static_cast<unsigned>(pkt[pos + 1]) << 8) | pkt[pos + 2];
+                    rawY = (static_cast<unsigned>(pkt[pos + 3]) << 8) | pkt[pos + 4];
+                    area = pkt[pos + 5] ? pkt[pos + 5] : 1u;
+                } else {
+                    rawX = (static_cast<unsigned>(pkt[pos + 1]) << 4) | (pkt[pos + 3] >> 4);
+                    rawY = (static_cast<unsigned>(pkt[pos + 2]) << 4) | (pkt[pos + 3] & 0x0Fu);
+                    area = pkt[pos + 4] ? pkt[pos + 4] : 1u;
+                }
+                if (n == 0) {
+                    native_touch_diag[5] = rawX;
+                    native_touch_diag[6] = rawY;
+                    native_touch_diag[7] = ((uint32_t)pkt[pos] << 24) | ((uint32_t)pkt[pos + 1] << 16) |
+                                           ((uint32_t)pkt[pos + 2] << 8) | (uint32_t)pkt[pos + 3];
+                }
+                if (rawX > absXMax || rawY > absYMax) continue;
+                if (rawX == absXMax) rawX = absXMax - 1u;
+                if (rawY == absYMax) rawY = absYMax - 1u;
+                // Scale into TB_PANEL_X_MAX x TB_PANEL_Y_MAX (18000 x 28800).
+                int scaledX = (absXMax == TB_PANEL_X_MAX) ? (int)rawX : (int)((uint64_t)rawX * (TB_PANEL_X_MAX - 1u) / (absXMax - 1u));
+                int scaledY = (absYMax == TB_PANEL_Y_MAX) ? (int)rawY : (int)((uint64_t)rawY * (TB_PANEL_Y_MAX - 1u) / (absYMax - 1u));
                 out[n] = {};
                 out[n].slot = (int)(id - 1);
                 out[n].tracking_id = (int)id;
                 out[n].x = scaledX;
                 out[n].y = scaledY;
-                out[n].area = pkt[pos + 5] ? pkt[pos + 5] : 1;
+                out[n].area = (int)area;
                 out[n].peak = 100;
                 out[n].weight = 100;
                 ++n;

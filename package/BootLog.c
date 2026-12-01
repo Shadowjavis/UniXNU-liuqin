@@ -74,6 +74,7 @@ extern volatile uint32_t armcpu_core_sgi[8] __attribute__((weak_import));
 extern char native_cpufreq_row[120] __attribute__((weak_import));
 extern volatile uint32_t native_touch_stage_done __attribute__((weak_import));
 extern volatile uint32_t native_touch_frames __attribute__((weak_import));
+extern volatile uint32_t native_touch_diag[8] __attribute__((weak_import));
 extern volatile int32_t native_buttons_stats[10] __attribute__((weak_import));
 extern volatile int32_t native_backlight_stats[16] __attribute__((weak_import));
 extern volatile uint32_t native_usb_stats[54] __attribute__((weak_import));
@@ -448,6 +449,15 @@ static size_t compose_slot(char *out, size_t cap, uint32_t slot, unsigned now, c
                      d->host_clock, d->host_clock_result);
             at = put_line(out, at, cap, row);
         }
+    }
+
+    if (&native_touch_diag && (native_touch_diag[2] || native_touch_diag[3])) {
+        snprintf(row, sizeof row,
+                 "[touch] ver=0x%x pid=0x%x abs=%ux%u bit16=%u raw=%u,%u pkt=0x%08x",
+                 native_touch_diag[0], native_touch_diag[1],
+                 native_touch_diag[2], native_touch_diag[3], native_touch_diag[4],
+                 native_touch_diag[5], native_touch_diag[6], native_touch_diag[7]);
+        at = put_line(out, at, cap, row);
     }
 
     if (&native_wifi_stats && native_wifi_stats[0]) {

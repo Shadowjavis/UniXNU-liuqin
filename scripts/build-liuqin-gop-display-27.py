@@ -847,13 +847,14 @@ input_objects += [usb_late, USB_OUT / 'usb-bindings.o', USB_OUT / 'usb-addresses
 # SoftwareAES (IOAESAccelerator): AppleImage4 starts on /defaults and waits without limit for an
 # IOAESAccelerator service, holding IOKit busy and delaying configd/en0/SpringBoard by 240 seconds.
 aes_abi_path = DEVICE / f'scripts/software-aes-{BUILD}.json'
-if aes_abi_path.is_file() and (ROOT / 'drivers/SoftwareAES/NativeAES.cpp').is_file():
+aes_src = DEVICE / 'drivers/SoftwareAES/NativeAES.cpp'
+if aes_abi_path.is_file() and aes_src.is_file():
     AES_OUT = board_dir / 'software-aes'
     AES_OUT.mkdir(parents=True, exist_ok=True)
     aes_abi = json.loads(aes_abi_path.read_text())
     require(aes_abi['kernelcache_sha256'] == abi['kernelcache_sha256'], 'AES fixture of the same collection')
     require(int(aes_abi['instance_size'], 16) == 0x120, 'IOAESAccelerator instance size of OriginalAESABI.h')
-    compile_cpp(ROOT / 'drivers/SoftwareAES/NativeAES.cpp', AES_OUT / 'NativeAES.o', ('-DNATIVE_AES_DARWIN26=1',))
+    compile_cpp(aes_src, AES_OUT / 'NativeAES.o', ('-DNATIVE_AES_DARWIN26=1', '-I', str(aes_src.parent)))
     aes_raw = (AES_OUT / 'NativeAES.o').read_bytes()
     aes_found = object_symbols(aes_raw)
     aes_slots = [(int(t, 16), int(d, 16)) for t, d in aes_abi['slots']]

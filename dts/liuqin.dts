@@ -29,6 +29,14 @@
         ranges;
     };
 
+    // Export the radio before launchd evaluates wifid's device-tree condition.
+    // LiuqinWifiPlatform owns PCIe resources and fills local-mac-address at runtime.
+    wlan {
+        compatible = "qcom,qca6490";
+        unixnu,adt-name = "wlan";
+        status = "okay";
+    };
+
     // Nominal handoff window matching sheng/cupid; DarwinBoot selects the
     // owned window from the UEFI memory map (12 GiB high bank >= 0x840000000).
     memory@80000000 {

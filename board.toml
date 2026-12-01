@@ -35,6 +35,7 @@ include = [
   "AirNir",
   "GopFramebuffer",
   "AppleKeyStoreState",
+  "SoftwareAES",
 ]
 
 [kernel]
@@ -170,7 +171,7 @@ dtb_node = [
 [payload]
 volume = "LIUQINESP"
 size_mib = 192
-timeout = 5
+timeout = 1
 root_policies = "{tree}/build/sheng-source-storage/root-policies.bin"
 loader = "firmware"
 title = "iPadOS 27 (liuqin)"
@@ -216,7 +217,7 @@ kernel_args = [
   "appsync=1",
   "ci-mps=0",
   "log=1",
-  "build-tag=liuqin-b67",
+  "build-tag=liuqin-b68",
   "usb=1",
   "adsp=2",
   "battery=1",
@@ -226,6 +227,7 @@ kernel_args = [
   "vsync=120",
   "vsync-fixed=1",
   "armcpu-idle-latency-us=100000",
+  "armcpu-edge=1",
   "data-persist=2",
   "disable-watchdogd=1",
   "lite=1",
@@ -242,6 +244,10 @@ wallpapers = ["ipados27", "ipados27-floating"]
 appsync = true
 audio_tool = "scripts/build-sheng-audio-hal.py"
 audio_target = "arm64e-apple-ios27.0"
+
+[payload.runtime.launchd_job_environment."com.apple.iconservices.iconservicesagent"]
+FORCE_SOFTWARE_RENDERER = "0"
+CI_ENABLE_METAL_GPU = "0"
 
 [payload.adt]
 # Matches Apple iPad17,3 (0x8142) from profiles/os/ipados-27.0.1-24A446/profile.toml.

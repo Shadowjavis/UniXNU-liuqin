@@ -529,6 +529,7 @@ extern void sheng_usb_probe(void);
 extern void sheng_adsp_probe(void);
 extern void sheng_battery_probe(void);
 extern void sheng_audio_probe(void);
+extern "C" void sheng_software_aes_probe(void) __attribute__((weak_import));
 extern void liuqin_adreno_start_optional(void);
 extern void liuqin_wifi_start_optional(void) __attribute__((weak_import));
 extern void native_hid_input_probe(void);
@@ -659,6 +660,8 @@ void busyReport(void *, wait_result_t) {
 
 void native_legacy_display_late_probe(void) {
     {thread_t thread = nullptr; if (kernel_thread_start(busyReport, nullptr, &thread) == KERN_SUCCESS) thread_deallocate(thread);}
+    // First: AppleImage4's start on /defaults waits forever for an IOAESAccelerator, blocking IOKit quiet for 240s.
+    if (sheng_software_aes_probe) sheng_software_aes_probe();
     native_keystore_probe();
     sheng_cpufreq_probe();
     sheng_board_clock_probe();

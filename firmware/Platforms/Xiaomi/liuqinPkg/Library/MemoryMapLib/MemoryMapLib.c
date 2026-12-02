@@ -48,14 +48,15 @@ gMemoryDescriptor[] = {
   {"DXE Heap",            0xF8100000,  0x07B00000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
 
   // High DRAM Regions (12GB Xiaomi Pad 6 Pro high bank 0x800000000..0xA80000000):
-  // Place the 6.0 GiB managed window at the top (0x8DC000000..0xA60000000, +64 MiB headroom for
-  // UEFI top-down allocations) so all remaining high DRAM below gPhysBase (768 MiB + 2,494 MiB,
-  // total span 3.44 GiB <= 4 GiB) is safely probed and adopted via darwinboot-memory-outside (~9.2 GiB).
+  // Place the 6.0 GiB managed window at the top (0x8C8000000..0xA60000000, +384 MiB headroom for
+  // UEFI top-down temp buffers during DarwinBoot) so DarwinWindowStart selects gPhysBase=0x8C8004000
+  // and all remaining high DRAM below gPhysBase (768 MiB + 2,174 MiB, span 3.12 GiB <= 4 GiB)
+  // is safely probed and adopted via darwinboot-memory-outside (~8.87 GiB / ~9.5 GB total).
   {"DRAM High Low",       0x800000000, 0x30000000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
   {"HYP Reserved",        0x830000000, 0x10000000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Reserv,     WRITE_BACK_XN},
-  {"DRAM High Outside",   0x840000000, 0x9BE00000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
-  {"Window Split Guard",  0x8DBE00000, 0x00200000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Reserv,     WRITE_BACK_XN},
-  {"DRAM High Main",      0x8DC000000, 0x184000000, AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
+  {"DRAM High Outside",   0x840000000, 0x87E00000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
+  {"Window Split Guard",  0x8C7E00000, 0x00200000,  AddMem,    SYS_MEM,      SYS_MEM_CAP,       Reserv,     WRITE_BACK_XN},
+  {"DRAM High Main",      0x8C8000000, 0x198000000, AddMem,    SYS_MEM,      SYS_MEM_CAP,       Conv,       WRITE_BACK_XN},
 
   // Other Memory Regions
   {"IMEM Base",           0x14680000,  0x0002A000,  NoHob,     MMAP_IO,      INITIALIZED,       Conv,       NS_DEVICE},

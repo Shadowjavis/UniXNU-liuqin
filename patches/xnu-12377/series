@@ -14,3 +14,8 @@ liuqin-appsync-runtime.patch
 sheng-appsync-user-trust.patch
 sheng-wifi-association-event.patch
 verbose-text-console.patch
+window-memory-excluded-ranges.patch
+payload-radix-root-at-startup.patch
+memwired-booter-size-accounting.patch
+platform-error-name-address.patch
+window-outside-memory-adoption.patch

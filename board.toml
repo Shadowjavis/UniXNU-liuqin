@@ -216,7 +216,7 @@ kernel_args = [
   "appsync=1",
   "ci-mps=0",
   "log=0",
-  "build-tag=liuqin-b74",
+  "build-tag=liuqin-b76",
   "usb=1",
   "adsp=2",
   "battery=1",
@@ -251,8 +251,13 @@ CI_ENABLE_METAL_GPU = "0"
 [payload.adt]
 # Matches Apple iPad17,3 (0x8142) from profiles/os/ipados-27.0.1-24A446/profile.toml.
 chip_id = "8142"
-# Build 39 reached the desktop with a 6 GiB bootstrap window; the identical 8 GiB image stopped at handoff.
+# 6.0 GiB managed span at 0x8DC000000..0xA60000000 + ~3.2 GiB outside high-DRAM adoption
+# (0x800000000..0x830000000 + 0x840000000..0x8DBE00000) via darwinboot-memory-outside (~9.2 GiB total).
+# Keep low 32-bit DDR (0x80000000..0x100000000) out of the outside table so the span stays <= 4 GiB.
 owned_memory_size = "0x180000000"
+owned_memory_excluded_ranges = 64
+owned_memory_outside_ranges = 64
+owned_memory_outside_reserved = ["0x80000000:0x80000000"]
 packed_data_ramdisk = true
 persistent_data = true
 unique_chip_id = "required"

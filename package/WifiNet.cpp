@@ -587,16 +587,7 @@ int apple80211(bool set, apple80211req &rq) {
   uint32_t *w = reinterpret_cast<uint32_t *>(out.raw);
   if (set) {
     switch (type) {
-    case kPower: {
-      uint32_t in[6]; if (copy_in(rq, in, sizeof in)) return EFAULT;
-      gUserJoin = true; gPower = in[2] != 0; log(6, "wifi-net: power set %u", in[2]);
-      if (!gPower) disconnect_user();
-      nw_wifi_power(gPower);
-      if (gPower && fresh_bss_count() == 0 && !__atomic_load_n(&gScanning, __ATOMIC_ACQUIRE)) {
-        gScanning = 1; gScanCursor = 0; gResultsShown = 0;
-        if (nw_wifi_scan_frequencies(nullptr, 0, nullptr, 0)) __atomic_store_n(&gScanning, 0u, __ATOMIC_RELEASE);
-      }
-      sheng_wifi_wake(); post_event(kEvPowerChanged, nullptr, 0); return 0; }
+    case kPower: { uint32_t in[6]; if (copy_in(rq, in, sizeof in)) return EFAULT; gUserJoin = true; gPower = in[2] != 0; log(6, "wifi-net: power set %u", in[2]); if (!gPower) disconnect_user(); nw_wifi_power(gPower); sheng_wifi_wake(); post_event(kEvPowerChanged, nullptr, 0); return 0; }
     case kScanReq: case kScanReqMultiple: {
       if (!gPower) return ENETDOWN;
       if (gLinkSuppressed) {
@@ -627,8 +618,13 @@ int apple80211(bool set, apple80211req &rq) {
       }
       const int fresh = fresh_bss_count();
       { static unsigned said; if (said++ < 16) log(6, "wifi-net: scan request: scan type %u, ssid length %u, %d networks held (%d fresh)", scanType, ssidLength, nw_wifi_bss_count(), fresh); }
-      // The held results are asked for: the list is read from its start only when fresh results exist (stale cache triggers a real on-air scan).
-      if (scanType == kScanTypeCached && fresh > 0) { gScanCursor = 0; gResultsShown = 24; return 0; }
+      // The held results are asked for: answer from cache when fresh results exist and post kEvScanDone so CoreWiFi reads them; stale cache triggers a real on-air scan.
+      if (scanType == kScanTypeCached && fresh > 0) {
+        if (!gCachedScan) gCachedScan = thread_call_allocate(cached_scan_done, nullptr);
+        gScanning = 1; gScanCursor = 0; gResultsShown = 24;
+        uint64_t at; clock_interval_to_deadline(50, kMillisecondScale, &at);
+        thread_call_enter_delayed(gCachedScan, at);
+        return 0; }
       // A join under way or a new link keeps the channel: off it the access point's handshake frames and the DHCP answers are missed. On
       // a settled link the scan goes on the air unless its channels were just there (WifiScanPolicy.h). Otherwise the daemon gets the
       // held results.

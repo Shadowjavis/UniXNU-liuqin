@@ -139,8 +139,9 @@ class ShengBacklight : public IOService {
     IOTimerEventSource *fade = nullptr, *tick = nullptr, *attachTimer = nullptr, *request = nullptr, *lid = nullptr, *wake = nullptr;
     IOInterruptEventSource *inbox = nullptr;
     uint32_t level = 0, from = 0, to = 0, target = 0, attachTries = 0;
-    uint64_t start = 0, period = 0;
-    bool irqMode = false, published = false;
+    uint32_t lastLitLevel = kMaxLevel / 2, darkFrames = 0;
+    uint64_t start = 0, period = 0, darkSince = 0;
+    bool irqMode = false, published = false, darkWatch = false;
 
     static uint64_t now() {return mach_absolute_time();}
     static uint64_t after(uint32_t ms) {uint64_t delta = 0; nanoseconds_to_absolutetime((uint64_t)ms * NSEC_PER_MSEC, &delta); return now() + delta;}
@@ -253,20 +254,47 @@ class ShengBacklight : public IOService {
         self->setLevel(self->level);
     }
     // After a wake, every 20 ms until the display shows frames again (LidClamshell.h lid_backlight_wake_ready): then the level comes back.
+    // On iPadOS 27, CoreBrightness sets brightness-nits=0 on screen lock but does not always send a non-zero nits update on power-button wake
+    // even though backboardd resumes rendering frames. Watching shownFrames while level==0 restores lastLitLevel within 50 ms of wake.
     static void wakeFired(OSObject *owner, IOTimerEventSource *sender) {
         ShengBacklight *self = static_cast<ShengBacklight *>(owner);   // see impersonate()
-        if (!self || !__atomic_load_n(&gWaking, __ATOMIC_ACQUIRE)) return;
+        if (!self) return;
+        if (__atomic_load_n(&gWaking, __ATOMIC_ACQUIRE)) {
+            bool counted = false;
+            const uint32_t frames = shownFrames(counted);
+            uint64_t ns = 0;
+            absolutetime_to_nanoseconds(now() - gWakeAt, &ns);
+            const uint64_t ms = ns / NSEC_PER_MSEC;
+            if (!lid_backlight_wake_ready(counted, gWakeFrames, frames, ms)) {sender->setTimeoutMS(20); return;}
+            __atomic_store_n(&gWaking, 0u, __ATOMIC_RELEASE);
+            __atomic_store_n(&gSystemAsleep, 0u, __ATOMIC_RELEASE);
+            IOLog("sheng backlight: panel back to its level %llu ms after the wake, %u frames shown%s\n", ms, frames - gWakeFrames,
+                  counted ? "" : " (no frame count)");
+            if (self->published) self->setLevel(self->level);
+            return;
+        }
+        if (!self->darkWatch || self->level != 0) {self->darkWatch = false; return;}
         bool counted = false;
         const uint32_t frames = shownFrames(counted);
+        if (!counted) {self->darkWatch = false; return;}
         uint64_t ns = 0;
-        absolutetime_to_nanoseconds(now() - gWakeAt, &ns);
-        const uint64_t ms = ns / NSEC_PER_MSEC;
-        if (!lid_backlight_wake_ready(counted, gWakeFrames, frames, ms)) {sender->setTimeoutMS(20); return;}
-        __atomic_store_n(&gWaking, 0u, __ATOMIC_RELEASE);
-        __atomic_store_n(&gSystemAsleep, 0u, __ATOMIC_RELEASE);
-        IOLog("sheng backlight: panel back to its level %llu ms after the wake, %u frames shown%s\n", ms, frames - gWakeFrames,
-              counted ? "" : " (no frame count)");
-        if (self->published) self->setLevel(self->level);
+        absolutetime_to_nanoseconds(now() - self->darkSince, &ns);
+        if (ns < 600ull * NSEC_PER_MSEC) {
+            self->darkFrames = frames;
+            sender->setTimeoutMS(50);
+            return;
+        }
+        if (frames - self->darkFrames >= 2) {
+            self->darkWatch = false;
+            const uint32_t restore = self->lastLitLevel ? self->lastLitLevel : kMaxLevel / 2;
+            self->level = self->to = restore;
+            self->setLevel(restore);
+            self->publish(restore);
+            IOLog("liuqin backlight: display resumed after dark (%u frames), restored level %u\n",
+                  frames - self->darkFrames, restore);
+            return;
+        }
+        sender->setTimeoutMS(50);
     }
     // Attaching the two lines, retried while the GIC driver is not up yet; the engines keep working by polling meanwhile.
     static void attachFired(OSObject *owner, IOTimerEventSource *sender) {
@@ -309,6 +337,18 @@ class ShengBacklight : public IOService {
     }
 #endif
     void setLevel(uint32_t value) {
+        if (value > 0) {
+            lastLitLevel = value;
+            darkWatch = false;
+        } else if (published) {
+            bool counted = false;
+            darkFrames = shownFrames(counted);
+            darkSince = now();
+            if (counted && wake) {
+                darkWatch = true;
+                wake->setTimeoutMS(100);
+            }
+        }
         target = lid_backlight_level(value, lid_backlight_dark(__atomic_load_n(&gLidClosed, __ATOMIC_ACQUIRE) != 0,
                                                               __atomic_load_n(&gSystemAsleep, __ATOMIC_ACQUIRE) != 0));
         kick(0); kick(1);

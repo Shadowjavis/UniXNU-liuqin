@@ -195,7 +195,7 @@ procedure = [
 ]
 findings = [
   "Experimental dpu-scanout=2 worked on DPU 8.1 (flips=6926, max=8.8ms) but caused visible flicker during heavy blur page transitions (e.g. Today View); setting dpu-scanout=0 (GPU presentation via fb-gpu=1) eliminated all flicker with 4,475 GPU frames and 0 rejections.",
-  "KTZ8866 brightness control works cleanly with AppSync BacklightMode.dylib (bl=4/1009/req=43/wr=2047/err=0).",
+  "KTZ8866 brightness control works cleanly with AppSync BacklightMode.dylib (bl=4/1009/req=43/wr=2047/err=0); AppleARMBacklight watches shownFrames while level==0 to restore lastLitLevel within 50 ms when power-button wake resumes rendering.",
   "SoftwareAES registers IOAESAccelerator for 24A446, resolving AppleImage4's 240 s IOKit busy stall on /defaults.",
 ]
 completion = [

@@ -278,3 +278,23 @@ failed_gpu:
     d->poisoned=1;d->hfi.poisoned=1;
     return status;
 }
+
+PongGpuStatus PongAdrenoGmuVotePerfLevel(PongGpuGmuDevice *d,unsigned gpu_index,unsigned bus_index)
+{
+    if(!d || !d->power_started || d->poisoned || d->hfi.poisoned || d->hfi.pending_header ||
+       gpu_index<1 || gpu_index>PongAdrenoPowerLevelCount || bus_index>=PongAdrenoBandwidthCount)
+        return PongGpuArgument;
+    PongGpuStatus status=healthy(d);
+    if(status)return status;
+    uint32_t vote[3]={1u,gpu_index,bus_index};
+    uint32_t header=0,output[16],fw_err=0;
+    size_t count=0;
+    if(PongAdrenoHfiSend(&d->hfi,30,vote,3,&header)!=PongAdrenoHfiSuccess)return PongGpuIo;
+    for(unsigned n=0;n<1000;n++) {
+        PongAdrenoHfiStatus hs=PongAdrenoHfiPoll(&d->hfi,output,16,&count,&fw_err);
+        if(hs==PongAdrenoHfiSuccess)return fw_err?PongGpuFirmware:PongGpuSuccess;
+        if(hs!=PongAdrenoHfiEmpty)return PongGpuIo;
+        if(d->io.wait_us && d->io.wait_us(d->io.cookie,100))return PongGpuIo;
+    }
+    return PongGpuTimeout;
+}

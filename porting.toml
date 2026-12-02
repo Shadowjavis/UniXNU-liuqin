@@ -376,7 +376,7 @@ evidence = [
 id = "power"
 status = "device-verified"
 components = []
-paths = ["package/*Power*", "package/*Battery*", "scripts/*power*"]
+paths = ["package/*Power*", "package/*Battery*", "package/*Thermal*", "scripts/*power*"]
 inputs = [
   "PM8350/PM8350B/PM8350C/PM8450/PMK8350/PMR735A PMIC family; ADSP PMIC GLINK battery telemetry",
 ]

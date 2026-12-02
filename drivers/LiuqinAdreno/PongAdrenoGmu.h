@@ -87,6 +87,9 @@ PongGpuStatus PongAdrenoGmuStartPower(PongGpuGmuDevice *,const PongPowerInputs *
 /* Vendor gen7_gpu_boot: fresh OOB_GPU acknowledgement followed by START10.
  * Keep OOB held while this port has no idle/slumber/resume owner. */
 PongGpuStatus PongAdrenoGmuHoldGpu(PongGpuGmuDevice *,PongGpuPowerResult *);
+/* Live HFI GX/BW performance vote (message 30) for Adreno 730 DCVS:
+ * gpu_index is 1..13 (220..900 MHz), bus_index is 1..11 (DDR bandwidth table). */
+PongGpuStatus PongAdrenoGmuVotePerfLevel(PongGpuGmuDevice *,unsigned gpu_index,unsigned bus_index);
 #ifdef __cplusplus
 }
 #endif

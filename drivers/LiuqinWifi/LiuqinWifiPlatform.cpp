@@ -708,7 +708,7 @@ void worker(void *,wait_result_t) {
   }
  }
  native_wifi_stats[0] = 6;
- {bool net=false,irqSeen=false;for(;;){
+ {bool net=false,irqSeen=false;uint64_t sliceStarted=now();for(;;){
    native_wifi_stats[4] = (int32_t)__atomic_load_n(&msiArrivals,__ATOMIC_RELAXED);
    native_wifi_stats[6] = (int32_t)nw_wifi_stats.stage;
    native_wifi_stats[7] = (int32_t)nw_wifi_stats.last_err;
@@ -729,7 +729,13 @@ void worker(void *,wait_result_t) {
      sheng_wifi_net_start(st.mac);log(6,"QCA6490 station ready; starting actual scan");nw_wifi_scan(nullptr,0);
     }
    }
-   waitWorker(busy?1:10);
+   if (!busy) {
+    waitWorker(10);
+    sliceStarted = now();
+   } else if (now() - sliceStarted >= 2) {
+    thread_yield_to_preemption();
+    sliceStarted = now();
+   }
  }}
  done: stopped=1;
  if(hostMmioReady){if(dbi.v)dbi.w(MsiEnable,0);if(parf.v)parf.w(0x22c,0);}

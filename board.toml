@@ -169,7 +169,7 @@ dtb_node = [
 
 [payload]
 volume = "LIUQINESP"
-size_mib = 192
+size_mib = 160
 timeout = 1
 root_policies = "{tree}/build/sheng-source-storage/root-policies.bin"
 loader = "firmware"
@@ -215,7 +215,7 @@ kernel_args = [
   "gpu-addon=1",
   "appsync=1",
   "ci-mps=0",
-  "log=1",
+  "log=0",
   "build-tag=liuqin-b73",
   "usb=1",
   "adsp=2",

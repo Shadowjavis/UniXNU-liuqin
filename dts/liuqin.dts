@@ -37,6 +37,15 @@
         status = "okay";
     };
 
+    bluetooth {
+        device_type = "bluetooth";
+        compatible = "qcom,wcn6855-bt";
+        unixnu,adt-name = "bluetooth";
+        transport-encoding = <1>;
+        transport-speed = <3200000>;
+        status = "okay";
+    };
+
     // Nominal handoff window matching sheng/cupid; DarwinBoot selects the
     // owned window from the UEFI memory map (12 GiB high bank >= 0x840000000).
     memory@80000000 {

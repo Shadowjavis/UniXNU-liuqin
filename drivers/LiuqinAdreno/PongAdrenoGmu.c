@@ -290,7 +290,7 @@ PongGpuStatus PongAdrenoGmuVotePerfLevel(PongGpuGmuDevice *d,unsigned gpu_index,
     uint32_t header=0,output[16],fw_err=0;
     size_t count=0;
     if(PongAdrenoHfiSend(&d->hfi,30,vote,3,&header)!=PongAdrenoHfiSuccess)return PongGpuIo;
-    for(unsigned n=0;n<1000;n++) {
+    for(unsigned n=0;n<20;n++) {
         PongAdrenoHfiStatus hs=PongAdrenoHfiPoll(&d->hfi,output,16,&count,&fw_err);
         if(hs==PongAdrenoHfiSuccess)return fw_err?PongGpuFirmware:PongGpuSuccess;
         if(hs!=PongAdrenoHfiEmpty)return PongGpuIo;

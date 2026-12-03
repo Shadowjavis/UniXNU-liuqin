@@ -522,6 +522,7 @@ extern void sheng_cpufreq_probe(void);
 extern void sheng_cpufreq_poll(void);
 extern void sheng_thermal_probe(void) __attribute__((weak_import));
 extern void sheng_thermal_level_probe(void) __attribute__((weak_import));
+extern void sheng_bluetooth_probe(void) __attribute__((weak_import));
 extern void native_touch_probe(void);
 extern void sheng_buttons_probe(void);
 extern void sheng_backlight_probe(void);
@@ -677,6 +678,7 @@ void native_legacy_display_late_probe(void) {
     sheng_audio_probe();
     liuqin_adreno_start_optional();
     if (liuqin_wifi_start_optional) liuqin_wifi_start_optional();
+    if (sheng_bluetooth_probe) sheng_bluetooth_probe();
     sheng_buttons_probe();
     sheng_backlight_probe();
     native_hid_input_probe();

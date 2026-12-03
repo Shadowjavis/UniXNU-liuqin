@@ -29,6 +29,7 @@ include = [
   "DarwinBoot",
   "ShengUfs",
   "QcomGeniSpi",
+  "QcaBluetooth",
   "RamBlock",
   "Adreno740",
   "AdrenoMetal",
@@ -219,12 +220,14 @@ kernel_args = [
   "appsync=1",
   "ci-mps=0",
   "log=0",
-  "build-tag=liuqin-b80",
+  "build-tag=liuqin-b81",
   "usb=1",
   "adsp=2",
   "battery=1",
   "audio=1",
   "wifi=1",
+  "bluetooth=1",
+  "log-bluetooth=2",
   "board-clock=3",
   "vsync=120",
   "vsync-fixed=1",
@@ -246,6 +249,8 @@ wallpapers = ["ipados27", "ipados27-floating"]
 appsync = true
 audio_tool = "scripts/build-sheng-audio-hal.py"
 audio_target = "arm64e-apple-ios27.0"
+bluetooth_tool = "scripts/build-bluetooth-userspace.py"
+bluetooth_target = "ios27"
 
 [payload.runtime.launchd_job_environment."com.apple.iconservices.iconservicesagent"]
 FORCE_SOFTWARE_RENDERER = "0"

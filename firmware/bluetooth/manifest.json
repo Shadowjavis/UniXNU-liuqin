@@ -1,0 +1,19 @@
+{
+  "repository": "https://gitlab.com/kernel-firmware/linux-firmware",
+  "commit": "main",
+  "raw_base": "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/main/qca/",
+  "files": {
+    "hpbtfw21.tlv": {
+      "bytes": 163332,
+      "sha256": "f37c756f3000c38ff740e4f3f80947e38344b4668bcd780411e395d1ff35596e"
+    },
+    "hpnv21.bin": {
+      "bytes": 6610,
+      "sha256": "9089c35d69eb2b020d82a5c1743cfe501a6feff6a8a7eb286d56b55cfaaa8b09"
+    },
+    "hpnv21g.bin": {
+      "bytes": 6450,
+      "sha256": "93e4af3c5998f33ea0f95d3fd67398b8bb10e33083d124cdb915260154dd68f0"
+    }
+  }
+}

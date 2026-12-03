@@ -282,7 +282,7 @@ evidence = [
 id = "network"
 status = "device-verified"
 components = []
-paths = ["drivers/LiuqinWifi/**", "package/*Wifi*", "scripts/*ath11k*", "firmware/qca6490/**"]
+paths = ["drivers/LiuqinWifi/**", "package/*Wifi*", "package/*Bluetooth*", "scripts/*ath11k*", "scripts/*bluetooth*", "firmware/qca6490/**", "firmware/bluetooth/**"]
 inputs = [
   "Qualcomm QCA6490 Wi-Fi/BT over PCIe0 (wlan-enable gpio80, reset gpio94, clkreq gpio95, wake gpio96, xo-clk gpio204; amss20.bin, m3.bin, bdwlang.elf, regdb.bin)",
 ]

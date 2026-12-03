@@ -95,7 +95,6 @@ uint32_t urd(void *,uint32_t reg){return bt.uart.va[reg/4];}
 void uwr(void *,uint32_t reg,uint32_t value){bt.uart.va[reg/4]=value;barrier();}
 uint32_t grd(void *,uint32_t reg){return bt.gcc.va[reg/4];}
 void gwr(void *,uint32_t reg,uint32_t value){bt.gcc.va[reg/4]=value;barrier();}
-void delay(void *,unsigned us){IODelay(us);}
 void dmaBarrier(void *){barrier();}
 void dmaSync(void *,const struct qbt_dma_buffer *buffer,size_t bytes,bool device,bool tx) {
     // Match the board's touch path: cached RAM behind the firmware bypass bank.

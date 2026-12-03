@@ -115,7 +115,7 @@ void dmaSync(void *,const struct qbt_dma_buffer *buffer,size_t bytes,bool device
 uint32_t srd(void *,uint32_t reg){return bt.smmu.va[reg/4];}
 void swr(void *,uint32_t reg,uint32_t value){bt.smmu.va[reg/4]=value;barrier();}
 void irqMask(void *,bool masked) {
-    if(bt.serial_irq)(void)armcpu_spi_mask(SM8550_UART14_INTID,masked);
+    if(bt.serial_irq)(void)armcpu_spi_mask(kLiuqinUart20Intid,masked);
 }
 void serialIrq(void *){qbt_geni_irq(&bt.geni);}
 void pin(unsigned gpio,uint32_t cfg,int output=-1) {
@@ -514,7 +514,7 @@ void worker(void *,wait_result_t) {
             native_bluetooth_stats[5]=bt.geni.stats.interrupts;native_bluetooth_stats[6]=stats.timeouts;native_bluetooth_stats[7]=stats.clock_sleeps;
             native_bluetooth_stats[8]=bt.domain.slot;native_bluetooth_stats[9]=bt.domain.bank;
             native_bluetooth_stats[20]=(unsigned)bt.powered|((unsigned)bt.gated<<1)|((unsigned)bt.clocked<<2);
-            native_bluetooth_stats[21]=sheng_wcn_power_owners();
+            native_bluetooth_stats[21]=bt.powered?1u:0u;
             for(unsigned i=0;i<4;i++)native_bluetooth_stats[22+i]=bt.geni.fault_irq[i];
             native_bluetooth_stats[26]=stats.malformed;native_bluetooth_stats[27]=stats.unmatched_events;
             native_bluetooth_stats[28]=bt.geni.stats.rx_dma;native_bluetooth_stats[29]=bt.geni.stats.tx_dma;

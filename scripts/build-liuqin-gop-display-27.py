@@ -681,12 +681,10 @@ BLUETOOTH = Path(os.environ.get('QCA_BLUETOOTH_DIR') or
 if (BLUETOOTH / 'include/qbt.h').is_file():
     compile_cpp(KITS / 'BluetoothProbe.cpp', board_dir / 'BluetoothProbe.o', ('-I', str(BLUETOOTH / 'include')))
     board_objects.append(board_dir / 'BluetoothProbe.o')
-    compile_c(KITS / 'BluetoothFirmware.c', board_dir / 'BluetoothFirmware.o', 'bsd/DEVELOPMENT/kern_exec.o.json')
-    board_objects.append(board_dir / 'BluetoothFirmware.o')
     board_objects += [Path(line.split(' ', 1)[1]) for line in run(
         ['python3', DEVICE / 'scripts/build-qca-bluetooth.py', BLUETOOTH, board_dir / 'qca-bluetooth', '--tree', ROOT],
         text=True).splitlines() if line.startswith('OBJ ')]
-    print('Bluetooth (liuqin QCA6490): BluetoothProbe + BluetoothFirmware + QcaBluetooth (QCA_WCN6855)')
+    print('Bluetooth (liuqin QCA6490): BluetoothProbe + QcaBluetooth (QCA_WCN6855)')
 for stem in ('AppleARMBacklight', 'ShengBattery', 'ShengAudioService', 'ThermalLevel'):
     compile_cpp(KITS / (stem + '.cpp'), board_dir / (stem + '.o'))
     run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func', f'--globalize-symbol=__GLOBAL__sub_I_{stem}.cpp',

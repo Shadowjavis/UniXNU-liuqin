@@ -95,6 +95,9 @@ extern const ShengAudioDiag *sheng_audio_diag(void) __attribute__((weak_import))
 extern char native_iokit_busy_text[4][192] __attribute__((weak_import));
 extern volatile int32_t native_wifi_stats[16] __attribute__((weak_import));
 extern char native_liuqin_wifi_log[2048] __attribute__((weak_import));
+extern volatile uint64_t native_bluetooth_stats[32] __attribute__((weak_import));
+extern volatile uint32_t native_bluetooth_boot_state[12] __attribute__((weak_import));
+extern volatile uint32_t native_bluetooth_processes[4] __attribute__((weak_import));
 
 /* SHLOG001 v5 on-disk layout (matches UniXNU-sheng/scripts/read-sheng-log.py). */
 enum {
@@ -471,6 +474,28 @@ static size_t compose_slot(char *out, size_t cap, uint32_t slot, unsigned now, c
     if (&native_liuqin_wifi_log && native_liuqin_wifi_log[0]) {
         at = put_line(out, at, cap, "[wifi log]");
         at = put_line(out, at, cap, native_liuqin_wifi_log);
+    }
+
+    if (&native_bluetooth_stats && native_bluetooth_stats[0]) {
+        const volatile uint64_t *b = native_bluetooth_stats;
+        snprintf(row, sizeof row,
+                 "[bluetooth] st=%llu err=%lld step=%llu chip=%llx/%llx/%llx fw=%llx/%llx/%llx tx=%llu rx=%llu pwr=%llu",
+                 (unsigned long long)b[0], (long long)b[1], (unsigned long long)b[14],
+                 (unsigned long long)b[17], (unsigned long long)b[18], (unsigned long long)b[19],
+                 (unsigned long long)b[11], (unsigned long long)b[12], (unsigned long long)b[13],
+                 (unsigned long long)b[3], (unsigned long long)b[4], (unsigned long long)b[20]);
+        at = put_line(out, at, cap, row);
+        if (&native_bluetooth_boot_state && &native_bluetooth_processes) {
+            snprintf(row, sizeof row,
+                     "[bt boot] pins=%x/%x rx0=%u tlv=%u/%u hwerr=%x procs=%u(%u)/%u(%u)",
+                     native_bluetooth_boot_state[0], native_bluetooth_boot_state[2],
+                     native_bluetooth_boot_state[1],
+                     native_bluetooth_boot_state[10] & 0xffffu, native_bluetooth_boot_state[10] >> 16,
+                     native_bluetooth_boot_state[11],
+                     native_bluetooth_processes[0], native_bluetooth_processes[1],
+                     native_bluetooth_processes[2], native_bluetooth_processes[3]);
+            at = put_line(out, at, cap, row);
+        }
     }
 
     if (&native_iokit_busy_text && native_iokit_busy_text[0][0]) {

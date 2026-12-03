@@ -18,7 +18,9 @@ base = json.loads(record.read_text())
 bsd = tree / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/kern_exec.o.json'
 cwd = Path(json.loads('[' + bsd.read_text().strip().rstrip(',') + ']')[0]['directory'])
 front = 'src/qbt_tty.c' if os.environ.get('UNIXNU_XNU_TARGET') == 'macosx' else 'src/qbt_transport.c'
-sources = [component / f for f in ('src/qbt_core.c', 'src/qbt_linux.c', 'src/qbt_geni.c', front, 'out/linux/btqca.c')]
+qbt_linux_wcn6855 = out / 'qbt_linux.c'
+qbt_linux_wcn6855.write_text((component / 'src/qbt_linux.c').read_text().replace('QCA_WCN7850', 'QCA_WCN6855'))
+sources = [component / 'src/qbt_core.c', qbt_linux_wcn6855, component / 'src/qbt_geni.c', component / front, component / 'out/linux/btqca.c']
 objects = []
 for source in sources:
     obj = out / (source.stem + '.o')
@@ -29,8 +31,6 @@ for source in sources:
         cc[cc.index('-MF') + 1] = str(obj.with_suffix('.d'))
     cc += ['-I' + str(d) for d in (component / 'include', component / 'src', component / 'shim', component / 'out/linux')]
     cc += ['-Wno-sign-compare']
-    if source.name == 'qbt_linux.c':
-        cc += ['-DQCA_WCN7850=QCA_WCN6855']
     (out / (source.stem + '.command.json')).write_text(json.dumps(cc, indent=2) + '\n')
     result = subprocess.run(cc, cwd=cwd, text=True, capture_output=True)
     (out / (source.stem + '.log')).write_text(result.stdout + result.stderr)

@@ -54,6 +54,7 @@ archives = [
   "component:ShengUfs",
   "component:VirtioMmioBlock",
   "component:RamBlock",
+  "prepare-ipados17-abi.py",
   "build-virtio-mmio-bindings.py --component RamBlock --directory build/ram-block",
   "build-virtio-mmio-bindings.py --component VirtioMmioBlock",
   "build-mockfs-fixture.py",

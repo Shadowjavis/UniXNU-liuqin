@@ -25,7 +25,8 @@ def require(value, message):
         raise SystemExit(message)
 
 
-print(run(['python3', ROOT / 'scripts/audit-amfi-pmgr-contract.py'], text=True), end='')
+if (ROOT / 'build/xnu-prelink/native-owner-ufs-rootauth3-candidate.macho').exists() or list((ROOT / 'build/xnu-prelink').glob('native-owner-ufs-cpu-desktop-*-candidate.macho')):
+    print(run(['python3', ROOT / 'scripts/audit-amfi-pmgr-contract.py'], text=True), end='')
 header = '''// Generated exact storage/slot ABI; private fields stay opaque.
 #pragma once
 #include <IOKit/IOPMGR.h>
@@ -91,12 +92,22 @@ for segment in info['segments']:
 entries = [relocations.get(vtable + 16 + i * 8) for i in range(340)]
 require(all(entries) and vtable + 16 + 340 * 8 not in relocations, 'Exact 340-entry provider table')
 reference = ROOT / 'build/xnu-prelink/native-owner-ufs-rootauth3-candidate.macho'
+kc_slide = 0
 if not reference.exists():
-    # Build products are pruned: a later candidate built from the same original kernelcache has the identical original
-    # ApplePMGR class and inherited native IOPMGR slots; every slot/pointer check below still runs against it.
     later = sorted((ROOT / 'build/xnu-prelink').glob('native-owner-ufs-cpu-desktop-*-candidate.macho'), key=lambda f: f.stat().st_mtime)
-    require(later, 'No reference candidate available')
-    reference = later[-1]
+    if later:
+        reference = later[-1]
+    else:
+        for parent in [ROOT, *ROOT.parents[:6]]:
+            for rel in ('ipsw/21H461/kernelcache.decompressed', 'out/ipsw/21H461/kernelcache.decompressed'):
+                p = parent / rel
+                if p.is_file():
+                    reference = p
+                    kc_slide = -0x1000000
+                    break
+            if kc_slide:
+                break
+        require(reference.exists(), 'No reference candidate or 21H461 kernelcache available')
 candidate = reference.read_bytes()
 meta = macho(candidate)
 native_names = {n: va for va, names in exports(candidate, meta).items() for n in names}
@@ -114,7 +125,7 @@ for slot, name in enumerate(entries):
         require('18ShengPlatformPower' in name, f'Own guard/lifecycle required at slot {slot}')
     elif slot in (320, 321):
         require('9ApplePMGR' in name, 'Only actual original AON implementations inherited')
-        bindings[name] = ptr(0xfffffff005ce26d8 + slot * 8)
+        bindings[name] = ptr(0xfffffff005ce26d8 - kc_slide + slot * 8) + kc_slide
     else:
         require(native_names.get(name) == ptr(native_names['__ZTV6IOPMGR'] + 16 + slot * 8),
                 f'Native IOPMGR/IOService entry differs at {slot}')

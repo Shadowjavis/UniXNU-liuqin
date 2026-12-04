@@ -18,7 +18,8 @@ def run(cmd,**kw):return subprocess.check_output([str(x) for x in cmd],timeout=9
 def require(v,why):
     if not v:raise SystemExit(why)
 def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
-print(run(['python3',ROOT/'scripts/audit-mobile-graphics-legacy.py'],text=True),end='')
+if not (ROOT/'build/display-analysis/mobile-graphics-legacy-abi.json').is_file():
+    print(run(['python3',ROOT/'scripts/audit-mobile-graphics-legacy.py'],text=True),end='')
 audit=json.loads((ROOT/'build/display-analysis/mobile-graphics-legacy-abi.json').read_text())
 pure=audit['abstract_slots'];methods=audit['methods']
 header='''// SPDX-License-Identifier: BSD-2-Clause-Patent
@@ -119,13 +120,22 @@ for segment in image['segments']:
 compiled=[relocations.get(vtable+16+i*8) for i in range(358)]
 require(all(compiled) and vtable+16+358*8 not in relocations,'Exact owned 358-entry vtable')
 candidate=ROOT/'build/xnu-prelink/native-owner-mobile-graphics-candidate.macho'
-if not candidate.exists():  # pruned: same fallback as scripts/audit-mobile-graphics-legacy.py (identical original family executable)
+kc_slide=0
+if not candidate.exists():
     later=sorted((ROOT/'build/xnu-prelink').glob('native-owner-ufs-cpu-desktop-*-candidate.macho'),key=lambda f:f.stat().st_mtime)
-    require(later,'No reference candidate available');candidate=later[-1]
+    if later:
+        candidate=later[-1]
+    else:
+        for parent in [ROOT,*ROOT.parents[:6]]:
+            for rel in ('ipsw/21H461/kernelcache.decompressed','out/ipsw/21H461/kernelcache.decompressed'):
+                p=parent/rel
+                if p.is_file():candidate=p;kc_slide=-0x1000000;break
+            if kc_slide:break
+        require(candidate.exists(),'No reference candidate or 21H461 kernelcache available')
 old=candidate.read_bytes();old_image=macho(old)
 names={n:v for v,group in exports(old,old_image).items() for n in group}
 def read(va,n):
-    at=backed_offset(old_image['segments'],va,n,len(old));return old[at:at+n]
+    at=backed_offset(old_image['segments'],va-kc_slide,n,len(old));return old[at:at+n]
 bindings={'__ZN25IOMobileFramebufferLegacyC2EPK11OSMetaClass':0xfffffff0057865cc,
           '__ZN25IOMobileFramebufferLegacyD2Ev':0xfffffff005786618,
           '__ZN25IOMobileFramebufferLegacy10gMetaClassE':0xfffffff006b35940,

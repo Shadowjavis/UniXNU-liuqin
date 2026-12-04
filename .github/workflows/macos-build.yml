@@ -230,13 +230,15 @@ jobs:
             include/crypto \
             lib
 
-      - name: Build arm64e iPadOS 27 kernel & MH_FILESET prelink
+      - name: Build arm64 iPadOS 17.7.11 kernel & prelink
         id: kernel
         working-directory: UniXNU
         env:
           LIUQIN_ATH12K_SHARED: ${{ github.workspace }}/ath12k-shared
           LIUQIN_LINUX_ATH11K: ${{ github.workspace }}/linux-ath11k
-        run: ./unixnu build kernel -D ../device
+        run: |
+          ./unixnu ipsw fetch KernelCache -D ../device
+          ./unixnu build kernel -D ../device
 
       - name: Prelink mapping summary
         if: always() && steps.kernel.outcome != 'skipped'

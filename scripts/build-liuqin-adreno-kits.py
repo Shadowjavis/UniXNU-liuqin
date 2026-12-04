@@ -31,6 +31,26 @@ if 'IrqBitTsbWrite | IrqBitFuse;' in irq_src:
     irq_cpp.write_text(irq_src.replace('IrqBitTsbWrite | IrqBitFuse;', 'IrqBitTsbWrite;', 1))
     print('Patched NativeAdrenoIrq.cpp kEnable for SM8475 Adreno 730 (dropped bit 29 IrqBitFuse)')
 
+# iPadOS 17 (xnu-10063) lacks XNU 26/27 PRIO_DARWIN_GPU_* constants and task_get_gpu_role().
+uc_cpp = ROOT / 'drivers/Adreno740/NativeAdrenoUserClient.cpp'
+if uc_cpp.is_file():
+    uc_src = uc_cpp.read_text()
+    if 'task_get_gpu_role' in uc_src and 'LIUQIN_IOS17_GPU_ROLE_SHIM' not in uc_src:
+        lines = uc_src.splitlines(keepends=True)
+        last_inc = max((idx for idx, line in enumerate(lines) if line.startswith('#include')), default=0)
+        shim = (
+            '#define LIUQIN_IOS17_GPU_ROLE_SHIM 1\n'
+            '#ifndef PRIO_DARWIN_GPU_DENY\n'
+            '#define PRIO_DARWIN_GPU_DENY 0x10\n'
+            '#define PRIO_DARWIN_GPU_BACKGROUND 0x20\n'
+            '#define PRIO_DARWIN_GPU_UTILITY 0x30\n'
+            'static inline int task_get_gpu_role(task_t) { return 0; }\n'
+            '#endif\n'
+        )
+        lines.insert(last_inc + 1, shim)
+        uc_cpp.write_text(''.join(lines))
+        print('Patched NativeAdrenoUserClient.cpp with iOS 17 task_get_gpu_role fallback')
+
 # SM8475 Adreno 730 routes 4 streams (gfx3d_user 0/0x400 + gfx3d_lpac 1/0x401) to bank 0.
 # Extend NativeAdrenoGpuContext with a multi-stream bringUpStreams() / C entry point so
 # ArmSmmu4KObserveStreams tracks all 4 routes while keeping 48-bit per-process VMs intact.

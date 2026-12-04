@@ -1061,14 +1061,14 @@ bool micBringUp() {
     IOSleep(1);
     wr32(m, 0x101c, 1u << 3 | 7u);
     wr32(m, 0x500, 1);
+    wr32(m, 0x204, 0x1ffff);                 // SWRM_V1_3_INTERRUPT_MASK_ADDR
     wr32(m, 0x1048, (rd32(m, 0x1048) & ~(0x1fu << 17)) | 0x1fu << 17);
-    wr32(m, 0x018, 1);
-    wr32(m, 0x1044, rd32(m, 0x1044) | 2u);   // SWRM_MCP_BUS_CLK_START
+    wr32(m, 0x018, 1);                       // SWRM_LINK_MANAGER_EE = SWRM_EE_CPU1 (1)
+    wr32(m, 0x1044, 2u << 1);                // SWRM_MCP_BUS_CLK_START << ee (v1.7.0)
     wr32(m, 0x314, 7u | 1u << 31);
     wr32(m, 0x004, 1);
     wr32(m, 0x004, 2);
     wr32(m, 0x208, 0xffffffffu);             // SWRM_V1_3_INTERRUPT_CLEAR
-    wr32(m, 0x204, 0x1ffff);                 // SWRM_V1_3_INTERRUPT_MASK_ADDR
     wr32(m, 0x210, 0x1ffff);                 // SWRM_V1_3_INTERRUPT_CPU_EN
     wr32(m, 0x004, 3);
     for (unsigned i = 0; i < 500 && !(rd32(m, 0x014) & 1); ++i) IOSleep(1);

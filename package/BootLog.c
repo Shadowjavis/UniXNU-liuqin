@@ -98,6 +98,9 @@ extern char native_liuqin_wifi_log[2048] __attribute__((weak_import));
 extern volatile uint64_t native_bluetooth_stats[32] __attribute__((weak_import));
 extern volatile uint32_t native_bluetooth_boot_state[12] __attribute__((weak_import));
 extern volatile uint32_t native_bluetooth_processes[4] __attribute__((weak_import));
+extern volatile uint64_t native_bluetooth_ibs[8] __attribute__((weak_import));
+extern volatile uint32_t native_bluetooth_discovery[18] __attribute__((weak_import));
+extern size_t sheng_bluetooth_hci_dump(char *, size_t, uint64_t *) __attribute__((weak_import));
 
 /* SHLOG001 v5 on-disk layout (matches UniXNU-sheng/scripts/read-sheng-log.py). */
 enum {
@@ -496,6 +499,32 @@ static size_t compose_slot(char *out, size_t cap, uint32_t slot, unsigned now, c
                      native_bluetooth_processes[2], native_bluetooth_processes[3]);
             at = put_line(out, at, cap, row);
         }
+        snprintf(row, sizeof row,
+                 "[bluetooth uart] fault=%llx/%llx/%llx/%llx malformed=%llu unmatched=%llu dma=%llu/%llu err=%llu/%llu",
+                 (unsigned long long)b[22], (unsigned long long)b[23],
+                 (unsigned long long)b[24], (unsigned long long)b[25],
+                 (unsigned long long)b[26], (unsigned long long)b[27],
+                 (unsigned long long)b[28], (unsigned long long)b[29],
+                 (unsigned long long)b[15], (unsigned long long)b[16]);
+        at = put_line(out, at, cap, row);
+        if (&native_bluetooth_ibs) {
+            const volatile uint64_t *ibs = native_bluetooth_ibs;
+            snprintf(row, sizeof row,
+                     "[bluetooth ibs] wake_ind=%llu wake_ack=%llu sleep_ind=%llu rev=%llu ref=%llu unarm=%llu cto=%llu wakes=%llu",
+                     (unsigned long long)ibs[0], (unsigned long long)ibs[1],
+                     (unsigned long long)ibs[2], (unsigned long long)ibs[3],
+                     (unsigned long long)ibs[4], (unsigned long long)ibs[5],
+                     (unsigned long long)ibs[6], (unsigned long long)ibs[7]);
+            at = put_line(out, at, cap, row);
+        }
+        if (&native_bluetooth_discovery) {
+            const volatile uint32_t *d = native_bluetooth_discovery;
+            snprintf(row, sizeof row,
+                     "[bluetooth scan] sent/reply/status inq=%u/%u/%u leg-p=%u/%u/%u leg-e=%u/%u/%u ext-p=%u/%u/%u ext-e=%u/%u/%u rep=%u/%u/%u",
+                     d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7], d[8],
+                     d[9], d[10], d[11], d[12], d[13], d[14], d[15], d[16], d[17]);
+            at = put_line(out, at, cap, row);
+        }
     }
 
     if (&native_iokit_busy_text && native_iokit_busy_text[0][0]) {
@@ -556,6 +585,10 @@ static void writer(void *arg, wait_result_t wait_result)
     boot_log_live = &h;
     boot_log_state = 2;
     uint32_t errors = 0;
+    uint64_t hci_committed = 0;
+    uint32_t bluetooth_log = 0;
+    PE_parse_boot_argn("log-bluetooth", &bluetooth_log, sizeof bluetooth_log);
+    const size_t hci_reserve = (bluetooth_log >= 3 && &sheng_bluetooth_hci_dump) ? 16384 : 0;
 
     for (;;) {
         if (boot_log_panicked) return;
@@ -566,7 +599,11 @@ static void writer(void *arg, wait_result_t wait_result)
         if (boot_log_msg_ring) msg_stream_round(&h.msg_resyncs);
 
         memset(boot_log_buffer, 0, LogSlotBlocks * LogBlock);
-        const size_t text = compose_slot((char *)boot_log_buffer, LogSlotBlocks * LogBlock, h.slots_written, now, h.tag, freq);
+        size_t text = compose_slot((char *)boot_log_buffer, LogSlotBlocks * LogBlock - hci_reserve, h.slots_written, now, h.tag, freq);
+        uint64_t hci_next = hci_committed;
+        if (hci_reserve) {
+            text += sheng_bluetooth_hci_dump((char *)boot_log_buffer + text, LogSlotBlocks * LogBlock - text, &hci_next);
+        }
         uint32_t slot_used = (uint32_t)(text / LogBlock + 1);
         if (slot_used > LogSlotBlocks) slot_used = LogSlotBlocks;
         ok &= native_ufs_log_write(LogSlotFirst + (uint64_t)(h.slots_written % slot_count) * LogSlotBlocks, slot_used, boot_log_buffer);
@@ -585,8 +622,12 @@ static void writer(void *arg, wait_result_t wait_result)
             h.msg_bytes = (uint32_t)(head < cap ? head : cap);
         }
 
-        if (ok) ++h.slots_written;
-        else ++h.write_errors;
+        if (ok) {
+            ++h.slots_written;
+            hci_committed = hci_next;
+        } else {
+            ++h.write_errors;
+        }
 
         h.uptime_s = now;
         h.rounds = ++boot_log_rounds;

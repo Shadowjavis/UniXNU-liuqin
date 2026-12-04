@@ -87,6 +87,9 @@ extern volatile int32_t native_audio_tdm[5] __attribute__((weak_import));
 extern volatile int32_t native_audio_trim[17] __attribute__((weak_import));
 extern volatile uint32_t native_audio_amps[4][4] __attribute__((weak_import));
 extern volatile int32_t native_audio_service[8] __attribute__((weak_import));
+extern volatile int32_t native_mic_stats[16] __attribute__((weak_import));
+extern volatile int32_t native_mic_capture[8] __attribute__((weak_import));
+extern volatile uint32_t native_mic_regs[16] __attribute__((weak_import));
 extern volatile int32_t native_audio_sync[5] __attribute__((weak_import));
 extern volatile int32_t native_audio_passed __attribute__((weak_import));
 extern volatile uint64_t native_audio_pa __attribute__((weak_import));
@@ -453,6 +456,32 @@ static size_t compose_slot(char *out, size_t cap, uint32_t slot, unsigned now, c
                      d->loads, d->volume_milli, d->volume_sets, d->mix_peak,
                      d->writes, d->frames_total, d->gaps, d->gap_frames,
                      d->host_clock, d->host_clock_result);
+            at = put_line(out, at, cap, row);
+        }
+    }
+
+    if (&native_mic_stats && native_mic_stats[0]) {
+        snprintf(row, sizeof row,
+                 "[mic] st=%d prm=%x rail=%d swr=%x link=%x slaves=%x id=%x/%x efuse=%x scp=%x tx=%x va=%x irq=%x rdto=%d ms=%d",
+                 native_mic_stats[0], native_mic_stats[1], native_mic_stats[2], native_mic_stats[3],
+                 native_mic_stats[4], native_mic_stats[5], native_mic_stats[6], native_mic_stats[7],
+                 native_mic_stats[8], native_mic_stats[9], native_mic_stats[10], native_mic_stats[11],
+                 native_mic_stats[12], native_mic_stats[14], native_mic_stats[15]);
+        at = put_line(out, at, cap, row);
+        if (&native_mic_capture && native_mic_capture[0]) {
+            snprintf(row, sizeof row,
+                     "[mic cap] st=%d status=%d asked=%d back=%d bytes=%d peak=%d mean=%d nonzero=%d",
+                     native_mic_capture[0], native_mic_capture[1], native_mic_capture[2], native_mic_capture[3],
+                     native_mic_capture[4], native_mic_capture[5], native_mic_capture[6], native_mic_capture[7]);
+            at = put_line(out, at, cap, row);
+        }
+        if (&native_mic_regs) {
+            snprintf(row, sizeof row,
+                     "[mic regs] tx=%x/%x/%x/%x va=%x/%x/%x swr=%x/%x/%x/%x/%x/%x/%x pin=%x slew=%x",
+                     native_mic_regs[0], native_mic_regs[1], native_mic_regs[2], native_mic_regs[3],
+                     native_mic_regs[4], native_mic_regs[5], native_mic_regs[6], native_mic_regs[7],
+                     native_mic_regs[8], native_mic_regs[9], native_mic_regs[10], native_mic_regs[11],
+                     native_mic_regs[12], native_mic_regs[13], native_mic_regs[14], native_mic_regs[15]);
             at = put_line(out, at, cap, row);
         }
     }

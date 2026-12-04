@@ -790,15 +790,17 @@ bool openGraphs() {
 }
 
 // ---- the microphones (audio bit 2) ----
-// The codec (WCD938x) sits on the TX SoundWire master of the low power audio subsystem. Every LPASS register below (pins, VA and TX
-// macros, SoundWire) is unclocked until the DSP's PRM grants the macro and digital codec votes: they are touched only after those succeed.
-constexpr uint64_t kLpassTlmm = 0x06e80000ULL, kLpassSlew = 0x07250000ULL + 0xa000, kTxMacro = 0x06ae0000ULL, kVaMacro = 0x06d44000ULL,
-    kSwrTx = 0x06d30000ULL;
-constexpr unsigned kWcdResetPin = 108;
+// liuqin (SM8475): WCD938x sits on the TX SoundWire master (swr2 @ 0x033b0000, v1.7.0) of LPASS.
+// Reset GPIO is TLMM 43 (active low); rails are pm8350_s10 (smpb10, 1.8 V) and pm8350c_bob (bobc1, 3.3 V).
+// Every LPASS register below (pins, VA and TX macros, SoundWire) is unclocked until the DSP's PRM grants
+// the macro and digital codec votes: they are touched only after those succeed.
+constexpr uint64_t kLpassTlmm = 0x03440000ULL, kLpassSlew = 0x034d0000ULL + 0xa000,
+    kTxMacro = 0x03220000ULL, kVaMacro = 0x033f0000ULL, kSwrTx = 0x033b0000ULL;
+constexpr unsigned kWcdResetPin = 43;
 void micStage(int s) {native_mic_stats[0] = s;}
 void micFail(int s) {native_mic_stats[0] = -s;}
 
-// The codec's 1.8 V rail (vreg_l15b_1p8) through active TCS 2 of the apps RSC (0: the WiFi bring-up, 1: the DSP's proxy votes).
+// WCD938x rails on SM8475 liuqin: smpb10 (1.8 V buck/rxtx/io) and bobc1 (3.3 V mic-bias) via cmd-db @ 0x80860000.
 bool micRail() {
     // A copy of the command database, held only while the rail is voted (a static copy would sit in the kernel's __DATA).
     constexpr size_t kDbSize = 0x20000;
@@ -806,11 +808,12 @@ bool micRail() {
     uint8_t *const db = copy.bytes;
     if (!db) return false;
     Region dbw, rsc;
-    if (!mapRegion(0x81c60000ULL, kDbSize, dbw)) return false;
+    if (!mapRegion(0x80860000ULL, kDbSize, dbw)) return false;
     for (size_t i = 0; i < kDbSize; i += 4) {const uint32_t w = rd32(dbw.va, (uint32_t)i); memcpy(db + i, &w, 4);}
-    QcomRpmhResource res;
-    if (qcom_cmd_db_find(db, kDbSize, "ldob15", &res)) return false;
-    native_mic_stats[2] = 1;
+    QcomRpmhResource s10, bob;
+    if (qcom_cmd_db_find(db, kDbSize, "smpb10", &s10)) return false;
+    const bool hasBob = !qcom_cmd_db_find(db, kDbSize, "bobc1", &bob);
+    native_mic_stats[2] = hasBob ? 3 : 1;
     if (!mapRegion(0x17a20000ULL, 0x10000, rsc)) return false;
     const QcomRscLayout layout = qcom_rsc_layout(rd32(rsc.va, 0));
     AppsSmmuLock tcsOwner;   // TCS 2 is shared with the USB rails
@@ -822,10 +825,15 @@ bool micRail() {
         const unsigned m = qcom_rpmh_finish(&layout, 2, writes, 16);
         for (unsigned i = 0; i < m; ++i) wr32(rsc.va, 0xd00 + writes[i].offset, writes[i].value);
     };
-    send(res.address + 8, 7);       // high power mode
-    send(res.address, 1800);
-    send(res.address + 4, 1);
-    native_mic_stats[2] = 3;
+    send(s10.address + 8, 7);       // high power mode
+    send(s10.address, 1800);
+    send(s10.address + 4, 1);
+    if (hasBob) {
+        send(bob.address + 8, 2);   // AUTO mode for BOB
+        send(bob.address, 3300);
+        send(bob.address + 4, 1);
+    }
+    native_mic_stats[2] = hasBob ? 7 : 5;
     return true;
 }
 
@@ -854,22 +862,22 @@ bool micPrm() {
     return (statuses & 0xffffu) == 0;   // register access needs the two votes; the clock only drives the bus
 }
 
-// SoundWire command FIFO of the TX master (v2.0 layout).
+// SoundWire command FIFO of the TX master (SM8475 v1.7.0 layout: 0x300/0x304/0x30c/0x318).
 struct Swr {Region r; uint8_t id;};
 Swr gSwr;
 uint32_t swrPack(uint8_t data, uint8_t dev, uint8_t id, uint16_t reg) {return reg | (uint32_t)id << 16 | (uint32_t)dev << 20 | (uint32_t)data << 24;}
 uint8_t nextId() {gSwr.id = gSwr.id < 14 ? gSwr.id + 1 : 0; return gSwr.id;}
 bool swrWrite(uint8_t dev, uint16_t reg, uint8_t value) {
-    for (unsigned i = 0; i < 100 && ((rd32(gSwr.r.va, 0x5050) >> 8) & 0x1f) >= 8; ++i) IODelay(50);
-    wr32(gSwr.r.va, 0x5020, swrPack(value, dev, nextId(), reg));
+    for (unsigned i = 0; i < 100 && ((rd32(gSwr.r.va, 0x30c) >> 8) & 0x1f) >= 8; ++i) IODelay(50);
+    wr32(gSwr.r.va, 0x300, swrPack(value, dev, nextId(), reg));
     return true;
 }
 bool swrRead(uint8_t dev, uint16_t reg, uint8_t *value) {
     const uint8_t id = nextId();
-    wr32(gSwr.r.va, 0x5024, swrPack(1, dev, id, reg));
+    wr32(gSwr.r.va, 0x304, swrPack(1, dev, id, reg));
     for (unsigned i = 0; i < 200; ++i) {
-        if ((rd32(gSwr.r.va, 0x5050) >> 16) & 0x1f) {
-            const uint32_t v = rd32(gSwr.r.va, 0x5040);
+        if ((rd32(gSwr.r.va, 0x30c) >> 16) & 0x1f) {
+            const uint32_t v = rd32(gSwr.r.va, 0x318);
             if (((v >> 8) & 0xf) == id) {*value = (uint8_t)v; return true;}
             wr32(gSwr.r.va, 0x308, 1);   // flush and give up on a stale answer
             break;
@@ -926,14 +934,14 @@ bool micStream(uint8_t dev, uintptr_t tx, uintptr_t m) {
     ok = ok && swrWrite(dev, 0x102, 0) && swrWrite(dev, 0x103, 0) && swrWrite(dev, 0x105, 0x02);
     for (uint16_t bank = 0; bank <= 0x10 && ok; bank += 0x10) ok = swrWrite(dev, (uint16_t)(0x120 + bank), 0x02);
     if (!ok) {capStage(-3); return false;}
-    // Master data port 2 in both banks: sample interval 1 (the device tree's value), offsets 0, lane 2, horizontal 0 to 15, word length 1,
-    // channel 2 enabled.
+    // liuqin qcom,tx-port-mapping = <1 1 2 3>: slave port 1 (ADC1/ADC2) lands on master port 1 (0x1124).
+    // Master data port 1 in both banks: sample interval 1, offsets 0, lane 2, horizontal 0 to 15, word length 1, channel 2 enabled.
     for (uint32_t bank = 0; bank < 2; ++bank) {
-        wr32(m, 0x1224 + 0x40 * bank, 0x01u | 0x02u << 24);
-        wr32(m, 0x1228 + 0x40 * bank, 0x02);
-        wr32(m, 0x1234 + 0x40 * bank, 0xf0);
+        wr32(m, 0x1124 + 0x40 * bank, 0x01u | 0x02u << 24);
+        wr32(m, 0x1128 + 0x40 * bank, 0x02);
+        wr32(m, 0x1134 + 0x40 * bank, 0xf0);
     }
-    wr32(m, 0x122c, 0);
+    wr32(m, 0x112c, 0);
     capStage(4);
     // TX macro decimator 0: SWR_MIC1 through SWR_MIC, 48 kHz, 150 Hz high-pass, clock on, muted until the analog path settles.
     wr32(tx, 0x100, (rd32(tx, 0x100) & ~0xfu) | 2);
@@ -1043,28 +1051,29 @@ bool micBringUp() {
     native_mic_stats[10] = (int32_t)rd32(tx.va, 0x0);
     native_mic_stats[11] = (int32_t)rd32(va.va, 0x0);
     micStage(6);
-    // The TX SoundWire master as the bus driver starts it: 50 rows x 16 columns, auto enumeration, no-ping limit, CPU execution
-    // environment, clock start, 7 command retries, enable, pulse interrupts.
-    if (!mapRegion(kSwrTx, 0x10000, gSwr.r)) {micFail(6); return false;}
+    // The TX SoundWire master (SM8475 v1.7.0, reg 0x033b0000 size 0x2000): 50 rows x 16 columns, auto enumeration,
+    // no-ping limit, CPU execution environment, clock start via SWRM_MCP_BUS_CTRL (0x1044), 7 command retries, enable.
+    if (!mapRegion(kSwrTx, 0x2000, gSwr.r)) {micFail(6); return false;}
     const uintptr_t m = gSwr.r.va;
     native_mic_stats[3] = (int32_t)rd32(m, 0x00);
-    if ((rd32(m, 0x00) >> 24) != 2) {micFail(7); return false;}
+    if ((rd32(m, 0x00) >> 24) != 1) {micFail(7); return false;}
     wr32(m, 0x008, 1);          // soft reset, as the bus driver does before it starts the master again
     IOSleep(1);
     wr32(m, 0x101c, 1u << 3 | 7u);
     wr32(m, 0x500, 1);
     wr32(m, 0x1048, (rd32(m, 0x1048) & ~(0x1fu << 17)) | 0x1fu << 17);
     wr32(m, 0x018, 1);
-    wr32(m, 0x5060, 1);
+    wr32(m, 0x1044, rd32(m, 0x1044) | 2u);   // SWRM_MCP_BUS_CLK_START
     wr32(m, 0x314, 7u | 1u << 31);
     wr32(m, 0x004, 1);
     wr32(m, 0x004, 2);
-    wr32(m, 0x5008, 0xffffffffu);
-    wr32(m, 0x5004, 0x1ffff);
+    wr32(m, 0x208, 0xffffffffu);             // SWRM_V1_3_INTERRUPT_CLEAR
+    wr32(m, 0x204, 0x1ffff);                 // SWRM_V1_3_INTERRUPT_MASK_ADDR
+    wr32(m, 0x210, 0x1ffff);                 // SWRM_V1_3_INTERRUPT_CPU_EN
     wr32(m, 0x004, 3);
-    for (unsigned i = 0; i < 500 && !(rd32(m, 0x5064) & 1); ++i) IOSleep(1);
+    for (unsigned i = 0; i < 500 && !(rd32(m, 0x014) & 1); ++i) IOSleep(1);
     {
-        const uint32_t txr[4] = {0x0, 0x4, 0x8, 0x90}, var[3] = {0x0, 0x8, 0x80}, mr[7] = {0x4, 0x18, 0x1044, 0x104c, 0x5060, 0x5064, 0x5000};
+        const uint32_t txr[4] = {0x0, 0x4, 0x8, 0x90}, var[3] = {0x0, 0x8, 0x80}, mr[7] = {0x4, 0x18, 0x1044, 0x104c, 0x014, 0x200, 0x30c};
         unsigned k = 0;
         for (uint32_t r : txr) native_mic_regs[k++] = rd32(tx.va, r);
         for (uint32_t r : var) native_mic_regs[k++] = rd32(va.va, r);
@@ -1072,14 +1081,14 @@ bool micBringUp() {
         native_mic_regs[k++] = rd32(lpi.va, 0);
         native_mic_regs[k++] = rd32(slew.va, (uint32_t)(kLpassSlew & 0xfff));
     }
-    native_mic_stats[4] = (int32_t)rd32(m, 0x5064);
+    native_mic_stats[4] = (int32_t)rd32(m, 0x014);
     native_mic_stats[13] = (int32_t)rd32(m, 0x100);
     micStage(7);
     // The codec attaches and is enumerated (device number 1).
     uint32_t slaves = 0;
     for (unsigned i = 0; i < 200 && !((slaves = rd32(m, 0x1090)) & 0x3fffcu); ++i) IOSleep(5);
     native_mic_stats[5] = (int32_t)slaves;
-    native_mic_stats[12] = (int32_t)rd32(m, 0x5000);
+    native_mic_stats[12] = (int32_t)rd32(m, 0x200);
     native_mic_stats[6] = (int32_t)rd32(m, 0x530 + 8);
     native_mic_stats[7] = (int32_t)rd32(m, 0x534 + 8);
     if (!(slaves & 0x3fffcu)) {micFail(8); return false;}
@@ -1297,8 +1306,7 @@ extern "C" void sheng_audio_probe(void) {
         return;
     }
     if (mode > 15) {fail(16); return;}
-    // liuqin: the microphone path (bit 4) programs SM8550 LPASS / WCD addresses and stays off here.
-    gAudio.mode = mode & ~4u;
+    gAudio.mode = mode;
     gAudio.toneMs = (mode & 2) ? 1500 : 0;
     gAudio.atten = 30;
     gAudio.ampGain = CS35_GAIN_DEFAULT;

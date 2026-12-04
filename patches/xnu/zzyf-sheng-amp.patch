@@ -16,9 +16,9 @@ diff --git a/pexpert/pexpert/arm64/board_config.h b/pexpert/pexpert/arm64/board_
 @@ -135,7 +135,7 @@
  
  #define MAX_L2_CLINE                   6
- #define MAX_CPUS                       8 /* sheng: SM8550 has eight cores */
+ #define MAX_CPUS                       8 /* SM8475: 4x A510 + 3x A710 + 1x X2 */
 -#define MAX_CPU_CLUSTERS               1
-+#define MAX_CPU_CLUSTERS               2 /* sheng: E (A510) and P (A715, A710, X3) */
++#define MAX_CPU_CLUSTERS               2 /* liuqin: E (A510) and P (A710, X2) */
  
  #define CORE_NCTRS                     8 /* Placeholder; KPC is not enabled for this target */
  #endif  /* ARM64_BOARD_CONFIG_BCM2837 */

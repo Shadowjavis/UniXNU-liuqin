@@ -75,7 +75,7 @@ public:
  bool start(IOService *) override;
  void stop(IOService *) override;
  bool handleOpen(IOService *,IOOptionBits,void *) override;
- bool handleClose(IOService *,IOOptionBits) override;
+ void handleClose(IOService *,IOOptionBits) override;
  bool handleIsOpen(const IOService *) const override;
  bool matchPropertyTable(OSDictionary *,SInt32 *) override;
  IOReturn message(UInt32,IOService *,void *) override;

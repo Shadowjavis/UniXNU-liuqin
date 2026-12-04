@@ -25,12 +25,16 @@ extern "C" {
 }
 
 extern "C" int armcpu_spi_attach(uint32_t, bool, void (*)(void *), void *, uint32_t *, uint64_t *) __attribute__((weak_import));
+extern "C" volatile int32_t native_backlight_stats[8] __attribute__((weak_import));
 // [0] stage (1 mapped, 2 configured, 3 armed, -9 masked after an interrupt storm, other negatives: the step that failed), [1] interrupts, [2] reports, [3] pressed mask,
 // [4] power APID, [5] GPIO APID, [6] interrupts of other APIDs cleared, [7] PDC version, [8] last error, [9] spurious interrupts
 extern "C" {volatile int32_t native_buttons_stats[10];}
+// 1 while the magnetic folio cover is closed over the screen (TLMM GPIO 10 active-low on liuqin).
+extern "C" {volatile uint32_t native_keyboard_lid_closed;}
 
 namespace {
 constexpr uint64_t kCore = 0xc400000, kObsrvr = 0xc440000, kChnls = 0xc500000, kIntr = 0xc4c0000, kCnfg = 0xc42d000, kPdc = 0xb220000;
+constexpr uint64_t kHallLidGpioBase = 0xf100000ULL + 10ULL * 0x1000ULL;   // liuqin TLMM GPIO 10 (Hall Lid, active low)
 constexpr uint32_t kPonPpid = 0x013, kGpioPpid = 0x18d;
 constexpr uint8_t kPowerBit = 1u << 7, kResinBit = 1u << 6, kGpioBit = 1u << 0;
 constexpr uint32_t kAccEnable = 0x100, kIrqStatus = 0x104, kIrqClear = 0x108;
@@ -40,7 +44,7 @@ constexpr uint32_t kPdcPin = 1, kSpi = 481, kPdcVersion = 0x1000, kPdcCfg = 0x11
 constexpr uint32_t kReportPower = 1u << 1, kReportVolumeUp = 1u << 2, kReportVolumeDown = 1u << 3;
 
 struct Window {IOMemoryMap *map; volatile uint32_t *va;};
-Window gCore, gCnfg, gObs, gChn, gIntr, gPdc;
+Window gCore, gCnfg, gObs, gChn, gIntr, gPdc, gHallLid;
 br_arbiter gArb;
 int gPon = -1, gGpio = -1;
 uint32_t gApids;
@@ -212,11 +216,40 @@ bool setup() {
 void buttonsThread(void *, wait_result_t) {
     thread_set_thread_name(current_thread(), "buttons");
     if (!setup()) return;
+    // liuqin Hall lid sensor (TLMM GPIO 10, active low): input with internal pull-up.
+    bool hallOk = mapWindow(gHallLid, kHallLidGpioBase, 0x1000);
+    if (hallOk) {
+        gHallLid.va[0] = (gHallLid.va[0] & ~(0x3fu | (1u << 9))) | 3u;   // func 0 (GPIO), input, pull-up
+        __asm__ volatile("dsb sy" ::: "memory");
+    }
+    int lidState = hallOk ? ((gHallLid.va[1] & 1u) == 0 ? 1 : 0) : 0;
+    int lidCand = lidState;
+    unsigned lidStable = 0;
+    __atomic_store_n(&native_keyboard_lid_closed, (uint32_t)lidState, __ATOMIC_RELEASE);
     uint64_t pollTicks = 0;
     nanoseconds_to_absolutetime(50000000ull, &pollTicks);   // 50 ms hybrid poll fallback (instant wake on IRQ)
     uint32_t seen = gEvents, last = 0;
     for (;;) {
         uint32_t mask = pressed();
+        if (hallOk) {
+            const int sample = (gHallLid.va[1] & 1u) == 0 ? 1 : 0;
+            if (sample != lidCand) {lidCand = sample; lidStable = 0;}
+            else if (sample != lidState && ++lidStable >= 3) {   // 150 ms debounce (matches liuqin DTS)
+                lidState = sample;
+                __atomic_store_n(&native_keyboard_lid_closed, (uint32_t)lidState, __ATOMIC_RELEASE);
+                const bool blReady = (&native_backlight_stats && native_backlight_stats[0] >= 4);
+                const bool screenOn = blReady ? (native_backlight_stats[2] > 0) : true;
+                if ((lidState == 1 && screenOn) || (lidState == 0 && !screenOn)) {
+                    void (*sink)(void *, uint32_t) = __atomic_load_n(&gSink, __ATOMIC_ACQUIRE);
+                    if (sink) {
+                        sink(gSinkContext, kReportPower);
+                        IOSleep(80);
+                        sink(gSinkContext, 0);
+                        native_buttons_stats[2] = native_buttons_stats[2] + 2;
+                    }
+                }
+            }
+        }
 #if defined(XNU_TARGET_OS_OSX) && XNU_TARGET_OS_OSX
         if (__atomic_exchange_n(&gWakeUserActive, 0, __ATOMIC_ACQ_REL)) {
             if (IOPMrootDomain *root = IOService::getPMRootDomain()) root->requestUserActive(root, "sheng power key");

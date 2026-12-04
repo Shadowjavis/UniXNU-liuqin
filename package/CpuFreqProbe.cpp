@@ -45,6 +45,8 @@
 #include <kern/thread.h>
 #include <mach/mach_time.h>
 
+extern "C" volatile int32_t native_backlight_stats[8] __attribute__((weak_import));
+
 extern "C" {
 char native_cpufreq_row[120];
 volatile uint32_t native_cpufreq_stage;
@@ -236,16 +238,17 @@ void governorThread(void *, wait_result_t) {
     uint32_t full[3] = {}, late[3] = {};
     uint64_t fullVote[3] = {}, fullState[3] = {};   // sums of MHz over the windows counted in full
     for (;;) {
-        IOSleep(16);
+        const bool screenOff = (&native_backlight_stats && native_backlight_stats[0] >= 4 && native_backlight_stats[2] == 0);
+        IOSleep(screenOff ? 64 : 16);
         const uint64_t t = mach_absolute_time(), dt = t - lastT;
         lastT = t;
         if (!dt) continue;
-        if (boostAbs && &native_hid_input_events && native_hid_input_events[6] != touches) {
+        if (!screenOff && boostAbs && &native_hid_input_events && native_hid_input_events[6] != touches) {
             touches = native_hid_input_events[6];
             if (t >= boostEnd) native_cpufreq_boosts = native_cpufreq_boosts + 1;
             boostEnd = t + boostAbs;
         }
-        if (frameAbs && &native_adreno_method_stats) {
+        if (!screenOff && frameAbs && &native_adreno_method_stats) {
             const uint32_t now = native_adreno_method_stats[5][0];
             recent = ((recent << 1) | (now != submits)) & 15;
             submits = now;
@@ -254,9 +257,9 @@ void governorThread(void *, wait_result_t) {
                 frameEnd = t + frameAbs;
             }
         }
-        const bool framing = t < frameEnd;
+        const bool framing = !screenOff && (t < frameEnd);
         if (framing) native_cpufreq_frame[1] = native_cpufreq_frame[1] + 1;
-        const bool boost = t < boostEnd;
+        const bool boost = !screenOff && (t < boostEnd);
         uint64_t busy[3] = {};   // per mille of the busiest CPU
         for (unsigned c = 0; c < kCpus; ++c) {
             const uint64_t idle = sheng_cpu_idle_mach((int)c), di = idle - lastIdle[c];
@@ -309,7 +312,10 @@ void governorThread(void *, wait_result_t) {
                 while (want + 1 < l.count && (uint64_t)l.khz[want] * 100 < (uint64_t)l.khz[l.count - 1] * gFramePct) ++want;
             if (d > 0) {
                 quiet[d] = busy[d] < 100 ? quiet[d] + 1 : 0;
-                if (boost) want = l.count - 1;
+                if (screenOff) {
+                    const unsigned cap = l.count > 3 ? l.count / 3 : 0;
+                    if (want > cap) want = cap;
+                } else if (boost) want = l.count - 1;
                 else if (quiet[d] < 12)
                     while (want + 1 < l.count && l.khz[want] * 2 < l.khz[l.count - 1]) ++want;
             }

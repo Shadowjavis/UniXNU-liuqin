@@ -121,27 +121,27 @@ inputs = [
   "12GB LPDDR5 Xiaomi Pad 6 Pro; stock HyperOS uefiplat.cfg reservations and HYP Reserved 0x830000000+0x10000000",
 ]
 configuration = [
-  "UEFI declares high DRAM conventional windows 0x800000000+0x30000000 and 0x840000000+0x220000000; DarwinBoot owned_memory_size=0x180000000 (6 GiB).",
+  "UEFI declares full 10 GiB high DRAM (0x800000000..0xA80000000) split into DRAM High Low (768 MiB), HYP Reserved (256 MiB), DRAM High Outside (2,686 MiB), Window Split Guard (2 MiB), and DRAM High Main (6 GiB managed + 384 MiB UEFI headroom).",
+  "board.toml sets owned_memory_size=0x180000000, owned_memory_excluded_ranges=64, owned_memory_outside_ranges=64, owned_memory_outside_reserved=['0x80000000:0x80000000'].",
   "dts/liuqin.dts declares nominal memory@80000000, splash_region 0xb8000000, ramoops 0xa7000000, and adsp_region 0x9fd00000.",
 ]
 procedure = [
-  "Boot with owned_memory_size=0x180000000 and verify stable desktop operation and SMMU 4K page tables for UFS, GPU, DPU, Touch, Audio, USB, and Wi-Fi.",
+  "Boot with darwinboot-memory-outside enabled (Build 78 / Build 91) and verify /chosen outside ranges and stable desktop operation across all SMMU clients.",
 ]
 findings = [
-  "6 GiB owned_memory_size boots reliably to desktop with zero memory faults across all SMMU clients.",
-  "8 GiB contiguous window stopped at DarwinBoot handoff on Build 39; expanding past 6 GiB requires owned_memory_outside_ranges exclusion tables.",
+  "Porting the 5 upstream xnu-12377 outside-memory adoption patches and reserving 384 MiB UEFI top-down headroom in DRAM High Main lets XNU adopt 768 MiB + 2,686 MiB below gPhysBase for ~9.37 GiB (~10.06 GB) total usable RAM on 12 GB LPDDR5.",
 ]
 completion = [
-  "6 GiB owned memory and all peripheral SMMU windows operate stably under iPadOS 27.",
+  "~9.37 GiB (~10.06 GB) of the 12 GB LPDDR5 and all peripheral SMMU windows operate stably under iPadOS 27.",
 ]
 limits = [
-  "Only 6 GiB of the 12 GB LPDDR5 is currently adopted by XNU.",
+  "Low 32-bit DDR (0x80000000..0x100000000) and HYP Reserved (256 MiB) remain reserved for Qualcomm firmware/TrustZone/splash carveouts.",
 ]
 next_action = [
-  "Configure owned_memory_outside_ranges to safely adopt the remaining ~4-5 GiB of LPDDR5.",
+  "None; all usable high DRAM on the 12 GB SKU is adopted.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot boot.img (Build 73); inspect SHLOG liuqin-b73-00000008ea16a815", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "Stable 308 s uptime with 6 GiB owned RAM, 38 Metal contexts, and 75,809 Wi-Fi DMA allocations with 0 failures." },
+  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot boot.img (Build 78 / Build 91); inspect /chosen darwinboot-memory-outside and SHLOG liuqin-b91-0000000343198e28", revision = "ca38b00696aa01c4ba4ae9cd3a0c8ac3a3b8c42c", result = "Full 10 GiB high DRAM split adopted cleanly (~9.37 GiB usable RAM, 0 SMMU/memory faults)." },
 ]
 
 [[area]]
@@ -263,19 +263,20 @@ procedure = [
 ]
 findings = [
   "SM8475 Adreno 730 requires Cape GPUCC LUCID_OLE PLL init, 17-header HFI, QSMMU V500 ACTLR 0x32b, unfenced CP_ME_INIT prior to PAS13 ZAP auth, and RBBM_INT_0_MASK without A740 bit 29.",
-  "Runs stably at 900 MHz with 38 Metal clients opened and 0 GPU faults or stalls.",
+  "13-level Adreno 730 GPU DCVS (gpu-dcvs=1, HFI msg 30, 220-900 MHz with 220 MHz screen-off floor and 1200 ms touch boost) scales dynamically across OPPs and cuts idle battery draw from -2,680 mA to -457 mA.",
+  "Removing armcpu-idle-latency-us=100000 eliminated all 40 kernel fixed-priority spin fail-safes and raised flicker-free presentation from 36 FPS to 62 FPS.",
 ]
 completion = [
-  "Hardware-accelerated Adreno 730 Metal rendering drives iPadOS 27 desktop and apps cleanly.",
+  "Hardware-accelerated Adreno 730 Metal rendering with 13-level GPU DCVS drives iPadOS 27 desktop and apps cleanly.",
 ]
 limits = [
-  "GPU runs at fixed 900 MHz; dynamic frequency scaling (gpu-dcvs=1) and VideoToolbox VPU hardware decode are not yet enabled.",
+  "VideoToolbox SM8475 VPU2 (Iris HFI Gen1) hardware video decode is not yet ported.",
 ]
 next_action = [
-  "Enable gpu-dcvs=1 for lower idle power and heat.",
+  "Port SM8475 VPU2 hardware video decode and investigate flicker-free DPU 8.1 direct scanout.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot boot.img (Build 73); inspect [gpu] and [metal] in SHLOG", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "[gpu] st=9 rc=0 mhz=900 gmu=0x40000007/0x20010000 mtl=5/0x0/1, [metal] pub=38/33 e:0x0/s:0, 92,214 Metal calls, 0 faults." },
+  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot boot.img (Build 80 / Build 91); inspect [gpu], [metal], and [display] in SHLOG", revision = "ca38b00696aa01c4ba4ae9cd3a0c8ac3a3b8c42c", result = "[gpu] st=9 rc=0 mhz=220..900, 0 GPU faults, 0 kernel fail-safes, up to 62 FPS flicker-free presentation." },
 ]
 
 [[area]]
@@ -295,20 +296,20 @@ procedure = [
 ]
 findings = [
   "ath11k omits mac80211 link_info_changed and vif_cfg_changed callbacks; routing both to bss_info_changed prevents a NULL jump on WPA2 association.",
-  "Wiring .rx_flush in PongAth11k.c flushes RX packets immediately into ifnet_input_extended (largest batch 3 instead of 64), fixing DHCP Offer timeout.",
-  "Checking fresh_bss_count() and posting kEvScanDone on cached scans (kScanTypeCached) fixes empty Settings.app scan lists after stale cache or power toggle.",
+  "Removing the 1 ms busy-loop sleep in LiuqinWifiPlatform and reporting 802.11ac (kPhyMode 0x80, 866 Mbps) enables full Wi-Fi 5 80 MHz 2x2 VHT throughput with 0 drops.",
+  "QCA6490 UART20 Bluetooth (QUP2 SE5 @ 0x894000, SPI 587/INTID 619, SID 0x483, GPIOs 76-79 + BT_EN 81 + SW_CTRL 82, hpbtfw21.tlv + hpnv21g.bin) boots to 3.2 Mbps with IBS sleep, union-mounted bluetoothd/BlueTool, and verified BLE Extended Scan + Classic Inquiry discovery + Remote Name resolution.",
 ]
 completion = [
-  "QCA6490 scans 2.4/5 GHz networks, associates with WPA2, obtains DHCP IPv4 automatically, and sustains bidirectional traffic with 0 drops.",
+  "QCA6490 Wi-Fi 5 (802.11ac 80 MHz) and QCA6490 UART20 Bluetooth (BLE/Classic discovery and iPadOS Settings integration) verified on hardware.",
 ]
 limits = [
-  "QCA6490 UART Bluetooth is not yet ported.",
+  "Bluetooth A2DP/SCO audio routing requires further end-to-end headset testing.",
 ]
 next_action = [
-  "Port QcaBluetooth for QCA6490 UART Bluetooth support.",
+  "Verify Bluetooth A2DP headset audio playback and HID keyboard/mouse pairing.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "Join WPA2 AP in Settings -> Wi-Fi on Build 73; inspect [wifi] in SHLOG", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "st=10, bss=48, en0=192.168.6.204, 19,739 RX / 14,292 TX packets, 0 stalls, 0 drops, 0 refused." },
+  { kind = "device", reference = "reports/build73-daily-driver.md", command = "Test Wi-Fi 5 80 MHz and Bluetooth discovery on Build 86/87/91; inspect [wifi] and [bluetooth scan] in SHLOG", revision = "ca38b00696aa01c4ba4ae9cd3a0c8ac3a3b8c42c", result = "Wi-Fi 5 80 MHz 2x2 VHT (en0=192.168.6.226, 0 drops); BT st=2 err=0 chip=13/400c1211, inq=6/6/0 ext-e=81/81/0 rep=1/0/355, remote name resolved and shown in Settings -> Bluetooth." },
 ]
 
 [[area]]
@@ -347,29 +348,29 @@ status = "device-verified"
 components = []
 paths = ["package/*Audio*", "package/*Adsp*", "package/LiuqinCs35l41.*", "package/ShengGpr.*", "hal/**", "scripts/*audio*"]
 inputs = [
-  "4x Cirrus Logic CS35L41 smart amplifiers + ADSP AudioReach (adsp_region 0x9fd00000+0x3100000)",
+  "4x Cirrus Logic CS35L41 smart amplifiers + WCD938x onboard codec (TLMM GPIO 43 reset, SoundWire v1.7.0 swr2 @ 0x33b0000, smpb10 + bobc1) + ADSP AudioReach (adsp_region 0x9fd00000+0x3100000)",
 ]
 configuration = [
-  "kernel_args enable adsp=2 audio=1; payload.runtime builds ShengAudio.driver HAL via scripts/build-sheng-audio-hal.py.",
+  "kernel_args enable adsp=2 audio=5 (quad speakers + WCD938x microphone); payload.runtime builds ShengAudio.driver HAL via scripts/build-sheng-audio-hal.py.",
 ]
 procedure = [
-  "Play system sounds and media on Build 73, adjust volume HUD, and inspect [audio] and [audio-hal] in SHLOG.",
+  "Play audio and record voice in Voice Memos on Build 89/91, and inspect [audio], [audio-hal], [mic], and [mic cap] in SHLOG.",
 ]
 findings = [
   "All four CS35L41 amplifiers (0x35a40 rev 0xb2) lock cleanly to tertiary TDM (48 kHz, 24-bit, 4x32-bit slots, SD1) via ADSP AudioReach.",
-  "ShengAudio.driver HAL delivers quad-speaker playback with hardware volume control and 0 I2C/amplifier errors.",
+  "SM8475 TX SoundWire v1.7.0 (0x01070000) requires SWRM_MCP_BUS_CTRL = BIT(1) << ee (0x4) and Master Port 1 (0x1124) per liuqin tx-port-mapping; WCD9380 enumerates as dev 1 (scp=0x223) and captures live audio (peak=5372, nonzero=95384) verified in iPadOS Voice Memos.",
 ]
 completion = [
-  "Quad-speaker playback and volume HUD verified on hardware.",
+  "Quad-speaker playback, volume HUD, and onboard WCD938x microphone recording verified on hardware.",
 ]
 limits = [
-  "Microphone capture and Bluetooth A2DP audio are not yet enabled.",
+  "Only primary onboard mic (AMIC3) is routed; multi-mic beamforming is not yet enabled.",
 ]
 next_action = [
-  "Add microphone capture route and Bluetooth A2DP audio.",
+  "Tune mic gain and test Bluetooth A2DP/HFP audio.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "Play audio on Build 73; inspect [audio] and [audio-hal] in SHLOG", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "[audio] st=60 dsp=0 ans=1832 tx=1812/1812 amps=0xf/lock=0xf/err=0x0, [audio-hal] writes=1139 frames=392960." },
+  { kind = "device", reference = "reports/build73-daily-driver.md", command = "Play audio and record Voice Memos on Build 89/91; inspect [audio], [mic], and [mic cap] in SHLOG", revision = "ca38b00696aa01c4ba4ae9cd3a0c8ac3a3b8c42c", result = "[audio] st=60 amps=0xf/lock=0xf/err=0x0; [mic] st=9 swr=1070000 link=100001 slaves=4 scp=223 ms=67; [mic cap] st=7 status=0 peak=5372 mean=309 nonzero=95384; user confirmed live Voice Memos recording." },
 ]
 
 [[area]]
@@ -381,25 +382,26 @@ inputs = [
   "PM8350/PM8350B/PM8350C/PM8450/PMK8350/PMR735A PMIC family; ADSP PMIC GLINK battery telemetry",
 ]
 configuration = [
-  "kernel_args enable battery=1 adsp=2; ADT sets sleep-disabled=1 and vmm-present=1.",
+  "kernel_args enable battery=1 adsp=2 thermal=1 thermal-level=1 gpu-dcvs=1; ADT sets sleep-disabled=1 and vmm-present=1.",
 ]
 procedure = [
-  "Boot Build 73 and verify iPadOS battery percentage, voltage/current telemetry, and charging indicator in SHLOG.",
+  "Boot Build 80 / Build 91 and verify iPadOS battery telemetry, AppleSMCSensorDispatcher thermal pressure, and screen-off CPU/GPU standby power.",
 ]
 findings = [
-  "ADSP PMIC GLINK reports accurate battery percentage, voltage, current, and temperature (bat=4/46%/mv=3715/ma=-2680, temp=37.0 C).",
+  "ADSP PMIC GLINK reports accurate battery percentage, voltage, current, and temperature; with GPU DCVS + screen-off floor enabled, idle battery draw dropped from -2,680 mA to -457 mA.",
+  "SM8475 dual TSENS controllers (tsens0 @ 0xc263000/0xc222000, tsens1 @ 0xc265000/0xc223000) publish AppleSMCSensorDispatcher and drive iPadOS thermal pressure levels.",
 ]
 completion = [
-  "Accurate battery telemetry and charging state verified on hardware.",
+  "Battery telemetry, TSENS thermal pressure, and screen-off CPU/GPU standby power saving verified on hardware.",
 ]
 limits = [
   "sleep-disabled=1 keeps the SoC awake while the screen is off; deep platform sleep is not yet ported.",
 ]
 next_action = [
-  "Port ShengSleep (platform-sleep=1) and TSENS thermal management for low-power standby.",
+  "Port ShengSleep (platform-sleep=1) for deep standby.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "Boot Build 73; inspect [io] bat= and [bat raw] in SHLOG", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "adsp=13/err=0/fw=23300, bat=4/46%/mv=3715/ma=-2680, temp=3700 (37.0 C)." },
+  { kind = "device", reference = "reports/build73-daily-driver.md", command = "Boot Build 80 / Build 91; inspect [io] bat= and AppleSMCSensorDispatcher", revision = "ca38b00696aa01c4ba4ae9cd3a0c8ac3a3b8c42c", result = "Idle draw reduced to -457 mA; AppleSMCSensorDispatcher registered cleanly." },
 ]
 
 [[area]]

@@ -9,17 +9,18 @@ For full hardware inputs, technical findings, and device-verified evidence, see 
 | Subsystem | Status | Notes |
 | --- | --- | --- |
 | **UEFI & Standalone Boot** | Verified | `uefi-sheng` (`WaipioPkg`) + `SimpleFbDxe`, Android v4 `boot.img` (161 MiB, fits 192 MiB `boot_a`), works on HyperOS without vendor DXE blobs |
-| **CPU & Scheduler** | Verified | 8-core SMP (`smp=7`), 1.92 GHz E / 2.75 GHz Gold / 3.19 GHz Prime / 1.80 GHz L3, Edge cross-cluster scheduler (`armcpu-edge=1`) |
-| **Memory** | Verified | 6 GiB owned XNU window on 12 GB LPDDR5 |
+| **CPU & Scheduler** | Verified | 8-core SMP (`smp=7`), 2.02 GHz E / 2.75 GHz Gold / 3.19 GHz Prime / 1.80 GHz L3, `armcpu-edge=1` + `armcpu-self-ipi=1`, screen-off standby cap |
+| **Memory** | Verified | **~9.37 GiB (~10.06 GB)** usable RAM on 12 GB LPDDR5 (`6 GiB` managed + `darwinboot-memory-outside` adoption across `0x800000000..0xA80000000`) |
 | **Storage (UFS 3.1)** | Verified | `ShengUfs` LUN 0, verified OS/SystemOS/App Cryptex + **440 GiB persistent APFS Data** (`data-persist=2`) |
-| **Display & Backlight** | Verified | 1800×2880 flicker-free GPU presentation (`dpu-scanout=0`, `fb-gpu=1`) + KTZ8866 brightness slider (`BacklightMode.dylib`) |
-| **GPU (Adreno 730)** | Verified | GMU 730.1 + ZAP + Turnip/Metal @ 900 MHz (`gpu-power=9`, `gpu-metal=1`) |
+| **Display & Backlight** | Verified | 1800×2880 flicker-free GPU presentation (`dpu-scanout=0`, `fb-gpu=1`, ~62 FPS) + KTZ8866 brightness slider & automatic wake backlight restore |
+| **GPU (Adreno 730)** | Verified | GMU 730.1 + ZAP + Turnip/Metal + **13-level GPU DCVS (`gpu-dcvs=1`, 220–900 MHz + 220 MHz screen-off floor)** |
 | **Fast Boot (`SoftwareAES`)** | Verified | 24A446 `IOAESAccelerator` unblocks `AppleImage4` on `/defaults` (`IOKit busy 0` at 50 s, eliminates 240 s boot stall) |
 | **Touch & Buttons** | Verified | Novatek NT36532 dual-cascade 16-bit full-screen multi-touch (`touch-fw=0` CSOT / `touch-fw=1` Tianma) + PMIC power/volume buttons |
-| **Wi-Fi (QCA6490)** | Verified | PCIe0 + MHI + `ath11k`, 2.4/5 GHz scan, WPA2, DHCP IPv4 (`rx_flush` + `kEvScanDone`), 0 drops |
-| **Audio (Quad Speakers)** | Verified | 4×CS35L41 + ADSP AudioReach + `ShengAudio.driver` HAL + Volume HUD |
-| **Battery & USB OTG** | Verified | ADSP PMIC GLINK battery telemetry + charging state + DWC3 USB OTG |
-| **Bluetooth / Sleep / IMU** | Planned / Unsupported | QCA6490 UART BT & `platform-sleep=1` planned; no ADSP SSC gyroscope driver (use AssistiveTouch Rotate) |
+| **Wi-Fi (QCA6490)** | Verified | PCIe0 + MHI + `ath11k`, **Wi-Fi 5 (802.11ac 80 MHz, 866 Mbps)**, 2.4/5 GHz scan, WPA2, DHCP IPv4, 0 drops |
+| **Bluetooth (QCA6490)** | Verified | **QCA6490 UART20 (`QcaBluetooth`, 3.2 Mbps + IBS + `hpbtfw21.tlv`/`hpnv21g.bin`)**, `bluetoothd` + `BlueTool`, BLE & Classic discovery verified |
+| **Audio (Speakers + Mic)** | Verified | **4×CS35L41 quad speakers + WCD938x SoundWire v1.7.0 onboard microphone (`audio=5`)** + ADSP AudioReach + `ShengAudio.driver` HAL |
+| **Thermal, Battery & USB** | Verified | **SM8475 TSENS dual-controller thermal pressure (`thermal=1 thermal-level=1`)** + ADSP PMIC GLINK battery telemetry (idle draw down to -457 mA) + DWC3 USB OTG |
+| **Video Decode / IMU** | Planned / Unsupported | SM8475 VPU2 (Iris HFI Gen1) VideoToolbox & deep `platform-sleep=1` pending; no ADSP SSC gyroscope driver (use AssistiveTouch Rotate) |
 
 ## Panel Vendor Note (`touch-fw`)
 

@@ -64,7 +64,7 @@ archives = [
   "fetch-liuqin-adreno-firmware.py",
   "build-liuqin-adreno-kits.py",
   "build-adreno740-accelerator.py",
-  "component:ShengHidInput",
+  "build-sheng-hid-input.py",
   "component:AppleKeyStoreState",
   "build-liuqin-ath11k.py",
   "build-gop-legacy-display.py",

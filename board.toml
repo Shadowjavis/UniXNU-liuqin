@@ -4,9 +4,9 @@ schema_version = 2
 name = "liuqin"
 soc = "SM8475"
 soc_source = "sm8475"
-os_profile = "ipados-27.0.1-24A446"
-description = "Xiaomi Pad 6 Pro (liuqin, SM8475, 12GB/512GB)"
-# Maps device package/ to tree/kits/sheng as required by build-sheng-source-storage.py.
+os_profile = "ipados-17.7.11-21H461"
+description = "Xiaomi Pad 6 Pro (liuqin, SM8475, 12GB/512GB) - iPadOS 17.7.11"
+# Maps device package/ to tree/kits/sheng.
 kit = "sheng"
 
 [userdata]
@@ -20,104 +20,64 @@ last_lba = 124212218
 lba_bytes = 4096
 
 [components]
-# Official UniXNU Format 2 components matching UniXNU-sheng (iPadOS 27 arm64e),
-# adding QcomGeniSpi (NT36532 touch) and Adreno740/AdrenoMetal/AirNir for SM8475 Adreno 730 GPU/Metal.
 include = [
   "ArmDTPlatform",
   "ArmCpu",
-  "XnuPrelink",
-  "DarwinBoot",
+  "SoftwareAES",
   "ShengUfs",
-  "QcomGeniSpi",
-  "QcaBluetooth",
+  "VirtioMmioBlock",
   "RamBlock",
   "Adreno740",
   "AdrenoMetal",
-  "AirNir",
   "GopFramebuffer",
+  "ShengHidInput",
+  "ShengNovatekTouch",
+  "QcomGeniSpi",
   "AppleKeyStoreState",
+  "XnuPrelink",
+  "DarwinBoot",
+  "VerifiedRoot",
+  "ShengPreflight",
+  "AirNir",
+  "Ath12kWifi",
 ]
 
 [kernel]
-defconfig = "liuqin_ipados27_defconfig"
+defconfig = "liuqin_ipados17_defconfig"
 archives = [
   "build-corecrypto-14.py",
   "build-corecrypto-14.py --namespace",
   "component:ArmDTPlatform",
   "component:ArmCpu",
-  "build-libpthread-kernel.py",
+  "component:SoftwareAES",
+  "build-software-aes-bindings.py",
   "component:ShengUfs",
-  "build-sheng-source-storage.py --policy-dir scripts/policies/ipados-27.0.1-24A446",
+  "component:VirtioMmioBlock",
   "component:RamBlock",
+  "build-virtio-mmio-bindings.py --component RamBlock --directory build/ram-block",
+  "build-virtio-mmio-bindings.py --component VirtioMmioBlock",
+  "build-mockfs-fixture.py",
+  "build-sheng-platform-power.py",
+  "build-boot-progress.py",
+  "build-libpthread-kernel.py",
   "fetch-liuqin-adreno-firmware.py",
   "build-liuqin-adreno-kits.py",
   "build-adreno740-accelerator.py",
+  "component:ShengHidInput",
   "component:AppleKeyStoreState",
   "build-liuqin-ath11k.py",
-  "build-liuqin-gop-display-27.py",
-  "build-fileset-release-reference.py --tree . --lto",
+  "build-gop-legacy-display.py",
 ]
 config_fragments = ["arch:configs/common.config", "soc:configs/sm8475.config", "os:configs/ipados.config"]
 patch_series = [
   "arch:patches/xnu/series",
-  "soc:patches/xnu-12377/series",
+  "soc:patches/xnu/series",
   "os:patches/xnu/series",
-  "device:patches/xnu-12377/series",
+  "device:patches/xnu/series",
 ]
 
 [kernel.prelink]
-# Skip sheng-specific stub allowlist during Stage 2 bring-up (liuqin adds
-# verbose-text-console.patch and omits Adreno740, shifting 1 unused stub site
-# in AppleM2ScalerCSCDriver while keeping 2 unresolved / 25 stubbed overall).
 regression_policy = ""
-# iPadOS 27 profile roots plus native USB device (AppleUSBXDCI/DeviceMux) and host
-# (AppleUSBXHCI/Hub/HID/MassStorage) stacks matching UniXNU-sheng.
-roots = [
-  "com.apple.AppleFSCompression.AppleFSCompressionTypeZlib",
-  "com.apple.driver.AppleARMPlatform",
-  "com.apple.driver.AppleARMWatchdogTimer",
-  "com.apple.driver.AppleAudioClockLibs",
-  "com.apple.driver.AppleEffaceableStorage",
-  "com.apple.driver.AppleIISController",
-  "com.apple.driver.AppleM2ScalerCSCDriver",
-  "com.apple.driver.AppleMobileFileIntegrity",
-  "com.apple.driver.ApplePMGR",
-  "com.apple.driver.IODARTFamily",
-  "com.apple.filesystems.apfs",
-  "com.apple.iokit.CoreAnalyticsFamily",
-  "com.apple.iokit.IOAVFamily",
-  "com.apple.iokit.IOAudio2Family",
-  "com.apple.iokit.IOCECFamily",
-  "com.apple.iokit.IOCryptoAcceleratorFamily",
-  "com.apple.iokit.IOGPUFamily",
-  "com.apple.iokit.IOHDCPFamily",
-  "com.apple.iokit.IOMobileGraphicsFamily",
-  "com.apple.iokit.IOReportFamily",
-  "com.apple.iokit.IOSlowAdaptiveClockingFamily",
-  "com.apple.iokit.IOStorageFamily",
-  "com.apple.iokit.IOSurface",
-  "com.apple.kec.Libm",
-  "com.apple.kec.corecrypto",
-  "com.apple.kext.AppleMatch",
-  "com.apple.kext.CoreTrust",
-  "com.apple.security.AppleImage4",
-  "com.apple.security.sandbox",
-  "com.apple.iokit.IOHIDFamily",
-  "com.apple.iokit.IOHIDEventDriver",
-  "com.apple.iokit.IOUSBDeviceFamily",
-  "com.apple.driver.AppleUSBXDCI",
-  "com.apple.driver.AppleUSBDeviceMux",
-  "com.apple.iokit.IOUSBHostFamily",
-  "com.apple.driver.usb.AppleUSBXHCI",
-  "com.apple.driver.usb.AppleUSBHub",
-  "com.apple.driver.usb.AppleUSBHostCompositeDevice",
-  "com.apple.driver.usb.IOUSBHostHIDDevice",
-  "com.apple.iokit.IOUSBMassStorageDriver",
-  "com.apple.iokit.IOSCSIArchitectureModelFamily",
-  "com.apple.iokit.IOSCSIBlockCommandsDevice",
-  "!com.apple.driver.AppleOnboardSerial",
-  "!com.apple.driver.AppleSMC",
-]
 
 [device_tree]
 source = "device:dts/liuqin.dts"
@@ -170,22 +130,17 @@ dtb_node = [
 
 [payload]
 volume = "LIUQINESP"
-size_mib = 160
+size_mib = 176
 timeout = 1
-root_policies = "{tree}/build/sheng-source-storage/root-policies.bin"
 loader = "firmware"
-title = "iPadOS 27 (liuqin)"
+title = "iPadOS 17.7.11 (liuqin)"
 dram_size = "0x80000000"
 skip_setup_tool = "scripts/seed-data-skip-setup.py"
 panic_screen = false
 kernel_args = [
   "kt_fixed_zones=120",
   "-no_slto_panic",
-  "use_contiguous_hint=0",
-  "native-source-storage=1",
-  "native-ufs-root=1",
-  "offline-mobile-graphics-load=1",
-  "offline-mobile-graphics-client=1",
+  "ml-timeout-lock-panic-scale=40",
   "offline-legacy-register=1",
   "offline-legacy-gop=1",
   "offline-legacy-unit-scale=2",
@@ -194,9 +149,15 @@ kernel_args = [
   "offline-legacy-transfer=1",
   "offline-legacy-cpu-present=1",
   "offline-legacy-phase=4",
+  "offline-mobile-graphics-client=1",
+  "offline-mobile-graphics-load=1",
+  "offline-apfs-load=1",
+  "boot-progress=2",
+  "-apfs_shared_datavolume",
   "offline-key-events=1",
+  "native-ufs-root=1",
+  "pmgr=2",
   "aks=1",
-  "aks-sls=3",
   "offline-hid-input=1",
   "offline-hid-home=1",
   "touch=4",
@@ -216,66 +177,47 @@ kernel_args = [
   "thermal=1",
   "thermal-level=1",
   "fb-gpu=1",
-  "fb-bgra=1",
-  "no-lc=1",
+  "banner=0",
   "gpu-addon=1",
-  "appsync=1",
-  "ci-mps=0",
   "log=0",
-  "build-tag=liuqin-b91",
-  "usb=1",
+  "build-tag=liuqin-ios17",
   "adsp=2",
   "battery=1",
   "audio=5",
   "wifi=1",
-  "bluetooth=1",
-  "log-bluetooth=0",
   "board-clock=3",
   "vsync=120",
   "vsync-fixed=1",
-  "ca-triple-buffer=1",
-  "ca-free-wakeup=1",
   "armcpu-self-ipi=1",
   "armcpu-edge=1",
   "data-persist=2",
+  "staged-apps=1",
   "disable-watchdogd=1",
   "lite=1",
 ]
 
 [payload.runtime]
 tool = "scripts/build-boot-runtime.py"
-target = "ios27"
-build = "24A446"
+target = "ios"
+build = "21H461"
 data_gib = 440
 skip_setup = true
-trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
-wallpapers = ["ipados27", "ipados27-floating"]
+trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache"]
 appsync = true
 audio_tool = "scripts/build-sheng-audio-hal.py"
-audio_target = "arm64e-apple-ios27.0"
-bluetooth_tool = "scripts/build-bluetooth-userspace.py"
-bluetooth_target = "ios27"
-
-[payload.runtime.launchd_job_environment."com.apple.iconservices.iconservicesagent"]
-FORCE_SOFTWARE_RENDERER = "0"
-CI_ENABLE_METAL_GPU = "0"
+audio_target = "arm64-apple-ios17.0"
 
 [payload.adt]
-# Matches Apple iPad17,3 (0x8142) from profiles/os/ipados-27.0.1-24A446/profile.toml.
-chip_id = "8142"
-# 6.0 GiB managed span at 0x8DC000000..0xA60000000 + ~3.2 GiB outside high-DRAM adoption
-# (0x800000000..0x830000000 + 0x840000000..0x8DBE00000) via darwinboot-memory-outside (~9.2 GiB total).
-# Keep low 32-bit DDR (0x80000000..0x100000000) out of the outside table so the span stays <= 4 GiB.
+# Matches Apple iPad7,1 (0x8011) from profiles/os/ipados-17.7.11-21H461/profile.toml.
+chip_id = "8011"
+root_match_volume_uuid = "04769D26-2CA0-4825-B443-E2E5F88300F2"
 owned_memory_size = "0x180000000"
-owned_memory_excluded_ranges = 64
-owned_memory_outside_ranges = 64
-owned_memory_outside_reserved = ["0x80000000:0x80000000"]
 packed_data_ramdisk = true
 persistent_data = true
 unique_chip_id = "required"
 
 [adt.product.string]
-model = "J820AP"
+model = "J120AP"
 artwork-display-gamut = "sRGB"
 
 [adt.product.u32]
@@ -310,4 +252,4 @@ home-button-type = 2
 unixnu = "../UniXNU"
 
 [package.defconfig]
-"ipados-27.0.1-24A446" = "liuqin_ipados27_defconfig"
+"ipados-17.7.11-21H461" = "liuqin_ipados17_defconfig"

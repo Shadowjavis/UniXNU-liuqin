@@ -130,7 +130,7 @@ jobs:
             UniXNU/build/liuqin-runtime-cache/gpuaddon.bin
             UniXNU/build/liuqin-runtime-cache/owner-trust.bundle
             UniXNU/build/liuqin-runtime-cache/appsync-signer
-          key: liuqin-runtime-v1-24A446-${{ hashFiles('device/patches/metal2vulkan*.patch', 'device/patches/unixnu/0004-*.patch') }}
+          key: liuqin-runtime-v1-21H461-${{ hashFiles('device/patches/metal2vulkan*.patch', 'device/patches/unixnu/0004-*.patch') }}
 
       - name: Install Rust 1.98.0 + rust-src (for AdrenoMetal bridge)
         if: ${{ (inputs.steps == 'full' || inputs.steps == '') && steps.runtime-cache.outputs.cache-hit != 'true' }}
@@ -155,7 +155,7 @@ jobs:
         id: status
         working-directory: UniXNU
         run: |
-          ./unixnu defconfig liuqin_ipados27_defconfig -D ../device
+          ./unixnu defconfig liuqin_ipados17_defconfig -D ../device
           ./unixnu fetch -D ../device
           ./unixnu status --json -D ../device | tee "$RUNNER_TEMP/status.json"
 
@@ -164,7 +164,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: UniXNU/build/liuqin-data.dbr
-          key: liuqin-data-seed-v2-440g-24A446
+          key: liuqin-data-seed-v2-440g-21H461
 
       - name: Prepare Data seed (--skip-setup)
         id: data
@@ -174,10 +174,10 @@ jobs:
             os_image=$(./unixnu ipsw fetch OS -D ../device | tail -1)
             python3 ../device/scripts/build-liuqin-data-seed.py \
               --unixnu . --os-image "$os_image" \
-              --output build/liuqin-data.dbr --gib 440 --build 24A446 --skip-setup
+              --output build/liuqin-data.dbr --gib 440 --build 21H461 --skip-setup
           else
             python3 ../device/scripts/build-liuqin-data-seed.py \
-              --unixnu . --output build/liuqin-data.dbr --gib 440 --build 24A446 \
+              --unixnu . --output build/liuqin-data.dbr --gib 440 --build 21H461 \
               --skip-setup --if-missing
           fi
 
@@ -188,7 +188,7 @@ jobs:
           import json, re
           from pathlib import Path
           seed = json.loads(Path('build/liuqin-data.dbr.json').read_text())
-          config = Path('../device/configs/liuqin_ipados27_defconfig')
+          config = Path('../device/configs/liuqin_ipados17_defconfig')
           text = config.read_text()
           if 'CONFIG_XNU_OWNER_DATA_MOUNT=y' not in text:
               text += 'CONFIG_XNU_OWNER_DATA_MOUNT=y\n'
@@ -200,14 +200,14 @@ jobs:
           config.write_text(text)
           print('Bound Data UUID', seed['uuid'], 'seed bytes', seed['bytes'])
           PY
-          ./unixnu defconfig liuqin_ipados27_defconfig -D ../device
+          ./unixnu defconfig liuqin_ipados17_defconfig -D ../device
 
       - name: Save Data seed cache
         if: steps.data-cache.outputs.cache-hit != 'true' && steps.data.outcome == 'success'
         uses: actions/cache/save@v4
         with:
           path: UniXNU/build/liuqin-data.dbr
-          key: liuqin-data-seed-v2-440g-24A446
+          key: liuqin-data-seed-v2-440g-21H461
 
       - name: Build liuqin.dtb
         id: dtb
@@ -273,7 +273,7 @@ jobs:
         run: |
           EXTRA_ARGS=()
           CACHE_DIR="build/liuqin-runtime-cache"
-          TREE_DIR="out/liuqin/ipados-27.0.1-24A446/liuqin_ipados27/tree"
+          TREE_DIR="out/liuqin/ipados-17.7.11-21H461/liuqin_ipados17/tree"
           if [ -f "$CACHE_DIR/gpuaddon.bin" ] && [ -f "$CACHE_DIR/owner-trust.bundle" ]; then
             echo "CACHE HIT: reusing prebuilt Turnip/Metal gpuaddon.bin & owner-trust.bundle (skipping 35 min Rust/Mesa compile)"
             if [ -d "$CACHE_DIR/appsync-signer" ]; then
@@ -294,7 +294,7 @@ jobs:
             --data-ramdisk build/liuqin-data.dbr \
             "${EXTRA_ARGS[@]}"
           if [ "${{ steps.runtime-cache.outputs.cache-hit }}" != "true" ]; then
-            RT_DIR="out/liuqin/ipados-27.0.1-24A446/liuqin_ipados27/runtime"
+            RT_DIR="out/liuqin/ipados-17.7.11-21H461/liuqin_ipados17/runtime"
             mkdir -p "$CACHE_DIR"
             cp "$RT_DIR/gpuaddon.bin" "$CACHE_DIR/gpuaddon.bin"
             if [ -f "$RT_DIR/appsync-owner-trust.bundle" ]; then
@@ -317,7 +317,7 @@ jobs:
             UniXNU/build/liuqin-runtime-cache/gpuaddon.bin
             UniXNU/build/liuqin-runtime-cache/owner-trust.bundle
             UniXNU/build/liuqin-runtime-cache/appsync-signer
-          key: liuqin-runtime-v1-24A446-${{ hashFiles('device/patches/metal2vulkan*.patch', 'device/patches/unixnu/0004-*.patch') }}
+          key: liuqin-runtime-v1-21H461-${{ hashFiles('device/patches/metal2vulkan*.patch', 'device/patches/unixnu/0004-*.patch') }}
 
       - name: Build boot.img
         id: bootimg
@@ -333,7 +333,7 @@ jobs:
         if: always() && steps.bootimg.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: liuqin-ipados27-bootimg
+          name: liuqin-ipados17-bootimg
           path: |
             UniXNU/out/liuqin/*/*/boot/boot.img
             UniXNU/out/liuqin/*/*/payload/payload.json
@@ -357,7 +357,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: liuqin-ipados27-logs
+          name: liuqin-ipados17-logs
           path: |
             ${{ runner.temp }}/status.json
             UniXNU/out/liuqin/*/*/logs/*.log
@@ -373,7 +373,7 @@ jobs:
         if: always()
         run: |
           {
-            echo "## Xiaomi Pad 6 Pro (liuqin, SM8475) — iPadOS 27.0.1 (24A446, arm64e)"
+            echo "## Xiaomi Pad 6 Pro (liuqin, SM8475) — iPadOS 17.7.11 (21H461, arm64)"
             echo
             echo "| Step | Result |"
             echo "| --- | --- |"

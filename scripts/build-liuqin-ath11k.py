@@ -234,9 +234,11 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
 
     clang = subprocess.check_output(['xcrun', '-f', 'clang'], text=True).strip()
     resource = subprocess.check_output([clang, '-print-resource-dir'], text=True).strip() + '/include'
+    sys.path.insert(0, str(tree / 'scripts'))
+    from kernel_target import ARCH, TRIPLE
     overlay = device / 'drivers/LiuqinWifi/ath11k/compat'
     flags = [
-        '-target', 'arm64e-apple-ios27.0', '-mkernel', '-Os', '-g0', '-ffreestanding',
+        '-target', TRIPLE, '-mkernel', '-Os', '-g0', '-ffreestanding',
         '-fno-builtin', '-fno-common', '-fno-strict-aliasing', '-fwrapv', '-fno-stack-protector',
         '-fno-delete-null-pointer-checks', '-mgeneral-regs-only', '-std=gnu11',
         '-Wno-incompatible-pointer-types', '-Wno-error', '-Wno-unused-value',
@@ -308,7 +310,7 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
 
     archive = out / 'libLiuqinAth11k.a'
     linked = out / 'ath11k-combined.o'
-    subprocess.run(['xcrun', 'ld', '-r', '-arch', 'arm64e', *[str(o) for _, o, _ in jobs], '-o', str(linked)], check=True)
+    subprocess.run(['xcrun', 'ld', '-r', '-arch', ARCH, *[str(o) for _, o, _ in jobs], '-o', str(linked)], check=True)
 
     nm = find_tool('llvm-nm')
     objcopy = find_tool('llvm-objcopy')

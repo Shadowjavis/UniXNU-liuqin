@@ -234,7 +234,7 @@ void ieee80211_queue_work(struct ieee80211_hw *hw, struct work_struct *work) { i
 
     clang = subprocess.check_output(['xcrun', '-f', 'clang'], text=True).strip()
     resource = subprocess.check_output([clang, '-print-resource-dir'], text=True).strip() + '/include'
-    sys.path.insert(0, str(tree / 'scripts'))
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     from kernel_target import ARCH, TRIPLE
     overlay = device / 'drivers/LiuqinWifi/ath11k/compat'
     flags = [

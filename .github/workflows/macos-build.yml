@@ -285,7 +285,7 @@ jobs:
             fi
             AUDIO_DIR="build/liuqin-audio-hal"
             rm -rf "$AUDIO_DIR"
-            python3 ../device/scripts/build-sheng-audio-hal.py "$AUDIO_DIR" arm64e-apple-ios27.0
+            python3 ../device/scripts/build-sheng-audio-hal.py "$AUDIO_DIR" arm64-apple-ios17.0
             python3 scripts/addon-add-dir.py "$CACHE_DIR/gpuaddon.bin" "$AUDIO_DIR/gpuaddon.bin" audio/ShengAudio.driver "$AUDIO_DIR/ShengAudio.driver"
             AUDIO_CDHASH=$(python3 -c 'import json; print(json.load(open("build/liuqin-audio-hal/trust.json"))["cdhash"])')
             python3 scripts/trust-append-module.py "$CACHE_DIR/owner-trust.bundle" "$AUDIO_DIR/owner-trust.bundle" "$AUDIO_CDHASH"

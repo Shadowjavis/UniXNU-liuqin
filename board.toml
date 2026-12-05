@@ -204,7 +204,7 @@ build = "21H461"
 data_gib = 440
 skip_setup = true
 trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache"]
-appsync = true
+appsync = false
 audio_tool = "scripts/build-sheng-audio-hal.py"
 audio_target = "arm64-apple-ios17.0"
 

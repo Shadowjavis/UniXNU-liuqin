@@ -272,7 +272,7 @@ import os
 device_root=Path(os.environ.get('UNIXNU_DEVICE') or Path(__file__).resolve().parents[1])
 wifi_cpp=device_root/'drivers/LiuqinWifi/LiuqinWifiPlatform.cpp';wifi_obj=touch_dir/'LiuqinWifiPlatform.o'
 wifinet_cpp=ROOT/'kits/sheng/WifiNet.cpp';wifinet_obj=touch_dir/'WifiNet.o';wifinet_late=touch_dir/'WifiNet.late.o'
-ath11k_shared=ROOT/'drivers/Ath12kWifi'
+ath11k_shared=Path(os.environ.get('LIUQIN_ATH12K_SHARED') or (ROOT/'drivers/Ath12kWifi'))
 ath11k_inc=ath11k_shared/'include'
 require((ath11k_inc/'nw_abi.h').exists(),'Ath12kWifi shared header nw_abi.h missing')
 adsp_cpp=ROOT/'kits/sheng/AdspProbe.cpp';adsp_obj=touch_dir/'AdspProbe.o'

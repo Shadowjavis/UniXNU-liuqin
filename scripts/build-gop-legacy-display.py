@@ -294,7 +294,7 @@ run([str(cpufreq_cpp) if str(arg)==str(source) else str(cpufreq_obj) if str(arg)
 run([str(boardclock_cpp) if str(arg)==str(source) else str(boardclock_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd],cwd=r['directory'])
 run([str(thermal_cpp) if str(arg)==str(source) else str(thermal_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd],cwd=r['directory'])
 run([str(thermal_lvl_cpp) if str(arg)==str(source) else str(thermal_lvl_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd],cwd=r['directory'])
-run([str(wifi_cpp) if str(arg)==str(source) else str(wifi_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd]+['-I',str(ath11k_inc),'-I',str(device_root/'drivers/LiuqinWifi')],cwd=r['directory'])
+run([str(wifi_cpp) if str(arg)==str(source) else str(wifi_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd]+['-I',str(ath11k_inc),'-I',str(device_root/'drivers/LiuqinWifi'),'-I',str(ROOT/'kits/ArmSmmu4K')],cwd=r['directory'])
 run([str(wifinet_cpp) if str(arg)==str(source) else str(wifinet_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd]+['-I',str(ath11k_inc)],cwd=r['directory'])
 run([str(adsp_cpp) if str(arg)==str(source) else str(adsp_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd],cwd=r['directory'])
 run([str(audio_cpp) if str(arg)==str(source) else str(audio_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd],cwd=r['directory'])
@@ -321,8 +321,8 @@ run([llvm/'llvm-objcopy','--remove-section=__DATA,__mod_init_func','--globalize-
      audio_class_obj,audio_class_late])
 run([llvm/'llvm-objcopy','--remove-section=__DATA,__mod_init_func','--globalize-symbol=__GLOBAL__sub_I_ThermalLevel.cpp',
      thermal_lvl_obj,thermal_lvl_late])
-ath11k_obj=ROOT/'build/liuqin-ath11k/ath11k-combined.o'
-require(ath11k_obj.is_file(),'ath11k-combined.o missing; run build-liuqin-ath11k.py first')
+ath11k_obj=ROOT/'build/liuqin-ath11k/LiuqinAth11k-linked.o'
+require(ath11k_obj.is_file(),'LiuqinAth11k-linked.o missing; run build-liuqin-ath11k.py first')
 wifi_module_objs=[ath11k_obj]
 archive=OUT/'libNativeLegacyDisplay.late.a';archive.unlink(missing_ok=True)
 print(run(['python3',ROOT/'scripts/build-sheng-hid-input.py'],text=True),end='')

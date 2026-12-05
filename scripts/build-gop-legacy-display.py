@@ -305,13 +305,26 @@ run([str(backlight_class_cpp) if str(arg)==str(source) else str(backlight_class_
 run([str(battery_cpp) if str(arg)==str(source) else str(battery_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd],cwd=r['directory'])
 run([str(battery_class_cpp) if str(arg)==str(source) else str(battery_class_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd],cwd=r['directory'])
 run([str(audio_class_cpp) if str(arg)==str(source) else str(audio_class_obj) if str(arg)==str(OUT/'LegacyDisplayProbe.o') else arg for arg in cmd],cwd=r['directory'])
-print(run(['python3',ROOT/'scripts/gen-touch-firmware.py'],text=True),end='')
+csot_fw=device_root/'firmware/novatek/novatek_nt36532_m81_fw_csot.bin'
+tm_fw=device_root/'firmware/novatek/novatek_nt36532_m81_fw_tm.bin'
+require(csot_fw.is_file() and tm_fw.is_file(),'missing NT36532 CSOT/TM touch firmware')
+csot_bytes=csot_fw.read_bytes();tm_bytes=tm_fw.read_bytes()
+(touch_dir/'NvtFirmware.c').write_text(
+    '#include <stdint.h>\n'
+    f'const uint32_t native_touch_firmware_size = {len(csot_bytes)};\n'
+    f'__attribute__((section("__BOOTDATA,__data"))) const uint8_t native_touch_firmware[{len(csot_bytes)}] = {{' +
+    ','.join(str(b) for b in csot_bytes) + '};\n')
+(touch_dir/'NvtFirmwareTm.c').write_text(
+    '#include <stdint.h>\n'
+    f'const uint32_t native_touch_firmware_tm_size = {len(tm_bytes)};\n'
+    f'__attribute__((section("__BOOTDATA,__data"))) const uint8_t native_touch_firmware_tm[{len(tm_bytes)}] = {{' +
+    ','.join(str(b) for b in tm_bytes) + '};\n')
 touch_c=[ROOT/'drivers/QcomGeniSpi/GeniSpi.c',ROOT/'drivers/ShengNovatekTouch/NvtProtocol.c',
-         ROOT/'drivers/ShengNovatekTouch/NvtTouchCore.c',ROOT/'build/native-touch/NvtFirmware.c']
+         ROOT/'drivers/ShengNovatekTouch/NvtTouchCore.c',touch_dir/'NvtFirmware.c',touch_dir/'NvtFirmwareTm.c']
 touch_objs=[]
 for src in touch_c+adsp_c+backlight_c:
     obj=touch_dir/(src.stem+'.o');touch_objs.append(obj)
-    run([str(src) if arg==str(process_source) else str(obj) if arg==str(process_obj) else arg for arg in process_cmd],cwd=pr['directory'])
+    run([str(src) if arg==str(process_source) else str(obj) if arg==str(process_obj) else arg for arg in process_cmd]+['-I',str(ROOT/'kits/sheng')],cwd=pr['directory'])
 run([llvm/'llvm-objcopy','--remove-section=__DATA,__mod_init_func','--globalize-symbol=__GLOBAL__sub_I_AppleARMBacklight.cpp',
      backlight_class_obj,backlight_class_late])
 run([llvm/'llvm-objcopy','--remove-section=__DATA,__mod_init_func','--globalize-symbol=__GLOBAL__sub_I_WifiNet.cpp',wifinet_obj,wifinet_late])

@@ -242,19 +242,71 @@ def main():
     (out_disp / 'mobile-graphics-legacy-abi.json').write_text(json.dumps(disp_result, indent=2) + '\n')
     print(f'PASS: display ABI derived from 21H461 kernelcache (legacy_vptr={hex(legacy_vptr_u + SLIDE)})')
 
-    # --- 3. VerifiedRoot archive for UFS-booting liuqin (build/verified-root-xnu/libVerifiedRootProbe.a) ---
+    # --- 3. VerifiedRoot archive + iOS 17 weak stubs (build/verified-root-xnu/libVerifiedRootProbe.a) ---
     out_vr = ROOT / 'build/verified-root-xnu'
     out_vr.mkdir(parents=True, exist_ok=True)
     stub_c = out_vr / 'liuqin_verified_root_stub.c'
-    stub_c.write_text(
-        '#include <stdint.h>\n'
-        'const uint8_t verified_root_manifest[64] = {0};\n'
-        'const uint64_t verified_root_manifest_bytes = 0;\n'
-        'const uint8_t verified_root_key[64] = {0};\n'
-        'const struct { const void *manifest; uint64_t bytes; } verified_root_policies[1] = {{0, 0}};\n'
-        'const uint64_t verified_root_policy_count = 0;\n'
-        'void native_verified_root_probe(void) {}\n'
-    )
+    stub_c.write_text('''#include <stdint.h>
+#include <stddef.h>
+#include <stdbool.h>
+const uint8_t verified_root_manifest[64] = {0};
+const uint64_t verified_root_manifest_bytes = 0;
+const uint8_t verified_root_key[64] = {0};
+const struct { const void *manifest; uint64_t bytes; } verified_root_policies[1] = {{0, 0}};
+const uint64_t verified_root_policy_count = 0;
+void native_verified_root_probe(void) {}
+
+#define W __attribute__((weak))
+W bool sm8550_apps_smmu_lock(void) { return true; }
+W void sm8550_apps_smmu_unlock(void) {}
+W bool sm8550_gcc_update32(volatile uint32_t *reg, uint32_t clear, uint32_t set) {
+    if (!reg) return false;
+    *reg = (*reg & ~clear) | set;
+    return true;
+}
+W void ml_static_mfree_prepare(void) {}
+W void sheng_software_aes_probe(void) {}
+W void sheng_usb_probe(void) {}
+W void sheng_bluetooth_probe(void) {}
+W int sheng_bluetooth_hci_dump(char *buf, size_t cap) { (void)buf; (void)cap; return 0; }
+W int qcom_dwc3_vbus(void) { return 0; }
+W int qcom_ucsi_connection(void) { return 0; }
+W int qcom_ucsi_data_host(void) { return 0; }
+W int qcom_ucsi_polling(void) { return 0; }
+W void qcom_ucsi_receive(const uint8_t *d, size_t n) { (void)d; (void)n; }
+W void qcom_ucsi_request_data_host(int v) { (void)v; }
+W void qcom_ucsi_start(void) {}
+W void qcom_ucsi_tick(void) {}
+W int32_t native_usb_stats[32] = {0};
+W int32_t native_bluetooth_stats[32] = {0};
+W int32_t native_bluetooth_boot_state[32] = {0};
+W int32_t native_bluetooth_discovery[32] = {0};
+W int32_t native_bluetooth_ibs[32] = {0};
+W int32_t native_bluetooth_processes[32] = {0};
+W void *sheng_sb_wait_hook = 0;
+W uint64_t sheng_sb_wait_tid = 0;
+W void *sheng_unnest_hook = 0;
+W void *sheng_user_exit_hook = 0;
+W void *sheng_user_fault_hook = 0;
+W uint64_t boot_diag_scan(uint64_t x) { (void)x; return 0; }
+W uint64_t boot_diag_stream(uint64_t x) { (void)x; return 0; }
+W int boot_kthread_report_nth(unsigned i, char *b, size_t c) { (void)i; (void)b; (void)c; return 0; }
+W void boot_log_startup_stage(const char *s) { (void)s; }
+W uint32_t boot_process_attempts = 0;
+W uint32_t boot_process_busy = 0;
+W void boot_process_capture(void) {}
+W uint32_t boot_process_passes = 0;
+W char boot_process_rows[64] = {0};
+W uint32_t boot_process_seen = 0;
+W void boot_process_snapshot(void) {}
+W uint32_t boot_ui_trace_index = 0;
+W const char *boot_ui_trace_label(unsigned i) { (void)i; return ""; }
+W uint32_t boot_ui_trace_phase = 0;
+W uint32_t boot_ui_trace_ready = 0;
+W char boot_ui_trace_role_rows[64] = {0};
+W char boot_ui_trace_rows[64] = {0};
+W void boot_ui_trace_snapshot(unsigned now) { (void)now; }
+''')
     bsd_rec = json.loads((ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/bsd_init.o.json').read_text().strip().rstrip(','))
     vr_objs = []
     for vr_src in (
@@ -287,6 +339,17 @@ def main():
     subprocess.run(['xcrun', 'ar', 'rcs', str(vr_archive), *[str(o) for o in vr_objs]], check=True)
     print(f'PASS: built {vr_archive}')
 
+    # Rebuild NativeVirtioBlock.o with --verified-root --verified-root-bundle so
+    # native_verified_block_{manifest_sha384,root_authorized,volume_device} are defined.
+    subprocess.run(
+        ['python3', str(ROOT / 'scripts/build-arm-driver.py'), 'VirtioMmioBlock',
+         '--verified-root', '--verified-root-bundle'],
+        check=True,
+    )
+    vb_src = ROOT / 'build/virtio-mmio-block-verified-bundle/NativeVirtioBlock.o'
+    if vb_src.is_file():
+        shutil.copyfile(vb_src, ROOT / 'build/virtio-mmio-block/NativeVirtioBlock.o')
+
     # build-xnu-4k-baseline.sh PY_BINDINGS checks <ArchiveStemWithoutLib>.o alongside bindings.json.
     for d, src_o, dst_o in (
         ('build/virtio-mmio-block', 'NativeVirtioBlock.o', 'VirtioMmioBlock.o'),
@@ -294,7 +357,7 @@ def main():
     ):
         sp = ROOT / d / src_o
         dp = ROOT / d / dst_o
-        if sp.is_file() and not dp.is_file():
+        if sp.is_file():
             shutil.copyfile(sp, dp)
 
 

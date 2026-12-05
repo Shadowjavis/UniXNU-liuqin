@@ -140,7 +140,8 @@ jobs:
             export PATH="$HOME/.cargo/bin:$PATH"
           fi
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-          rustup toolchain install 1.98.0 --profile minimal --component rust-src
+          rustup toolchain install 1.98.0 --profile minimal --component rust-src --target aarch64-apple-ios
+          rustup default 1.98.0
           rustup run 1.98.0 rustc --version
 
       - name: Report toolchain

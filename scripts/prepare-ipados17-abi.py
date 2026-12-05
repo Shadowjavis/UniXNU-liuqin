@@ -306,6 +306,9 @@ W uint32_t boot_ui_trace_ready = 0;
 W char boot_ui_trace_role_rows[64] = {0};
 W char boot_ui_trace_rows[64] = {0};
 W void boot_ui_trace_snapshot(unsigned now) { (void)now; }
+W uint64_t native_adreno_audit_attr = 0;
+W uint64_t native_adreno_audit_ticks = 0;
+W int native_pmap_user_mappings(uint64_t ppn) { (void)ppn; return 0; }
 ''')
     bsd_rec = json.loads((ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/bsd_init.o.json').read_text().strip().rstrip(','))
     vr_objs = []

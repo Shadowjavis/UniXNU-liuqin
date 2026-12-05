@@ -287,6 +287,16 @@ def main():
     subprocess.run(['xcrun', 'ar', 'rcs', str(vr_archive), *[str(o) for o in vr_objs]], check=True)
     print(f'PASS: built {vr_archive}')
 
+    # build-xnu-4k-baseline.sh PY_BINDINGS checks <ArchiveStemWithoutLib>.o alongside bindings.json.
+    for d, src_o, dst_o in (
+        ('build/virtio-mmio-block', 'NativeVirtioBlock.o', 'VirtioMmioBlock.o'),
+        ('build/ram-block', 'NativeRamBlock.o', 'RamBlock.o'),
+    ):
+        sp = ROOT / d / src_o
+        dp = ROOT / d / dst_o
+        if sp.is_file() and not dp.is_file():
+            shutil.copyfile(sp, dp)
+
 
 if __name__ == '__main__':
     main()

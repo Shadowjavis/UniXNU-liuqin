@@ -242,6 +242,51 @@ def main():
     (out_disp / 'mobile-graphics-legacy-abi.json').write_text(json.dumps(disp_result, indent=2) + '\n')
     print(f'PASS: display ABI derived from 21H461 kernelcache (legacy_vptr={hex(legacy_vptr_u + SLIDE)})')
 
+    # --- 3. VerifiedRoot archive for UFS-booting liuqin (build/verified-root-xnu/libVerifiedRootProbe.a) ---
+    out_vr = ROOT / 'build/verified-root-xnu'
+    out_vr.mkdir(parents=True, exist_ok=True)
+    stub_c = out_vr / 'liuqin_verified_root_stub.c'
+    stub_c.write_text(
+        '#include <stdint.h>\n'
+        'const uint8_t verified_root_manifest[64] = {0};\n'
+        'const uint64_t verified_root_manifest_bytes = 0;\n'
+        'const uint8_t verified_root_key[64] = {0};\n'
+        'const struct { const void *manifest; uint64_t bytes; } verified_root_policies[1] = {{0, 0}};\n'
+        'const uint64_t verified_root_policy_count = 0;\n'
+        'void native_verified_root_probe(void) {}\n'
+    )
+    bsd_rec = json.loads((ROOT / 'build/xnu/ios-obj/DEVELOPMENT_ARM64_BCM2837/bsd/DEVELOPMENT/bsd_init.o.json').read_text().strip().rstrip(','))
+    vr_objs = []
+    for vr_src in (
+        ROOT / 'kits/VerifiedRoot/src/verified_root.c',
+        ROOT / 'kits/VerifiedRoot/adapters/xnu_crypto.c',
+        stub_c,
+    ):
+        vr_obj = out_vr / (vr_src.stem + '.o')
+        vr_cmd, vi = [], 0
+        vr_args = bsd_rec['arguments']
+        while vi < len(vr_args):
+            val = vr_args[vi]
+            if val == bsd_rec['file']:
+                vr_cmd.append(str(vr_src))
+            elif val == '-o':
+                vr_cmd += ['-o', str(vr_obj)]
+                vi += 1
+            elif val in ('-MF', '-MJ'):
+                vi += 1
+            elif val not in ('-MD', '-MP'):
+                vr_cmd.append(val)
+            vi += 1
+        vr_cmd += ['-I' + str(ROOT / 'kits/VerifiedRoot/include'), '-Werror']
+        vr_res = subprocess.run(vr_cmd, cwd=bsd_rec['directory'], capture_output=True, text=True)
+        if vr_res.returncode:
+            raise SystemExit((vr_res.stdout + vr_res.stderr)[-3500:])
+        vr_objs.append(vr_obj)
+    vr_archive = out_vr / 'libVerifiedRootProbe.a'
+    vr_archive.unlink(missing_ok=True)
+    subprocess.run(['xcrun', 'ar', 'rcs', str(vr_archive), *[str(o) for o in vr_objs]], check=True)
+    print(f'PASS: built {vr_archive}')
+
 
 if __name__ == '__main__':
     main()

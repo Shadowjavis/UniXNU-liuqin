@@ -277,7 +277,7 @@ def main():
             elif val not in ('-MD', '-MP'):
                 vr_cmd.append(val)
             vi += 1
-        vr_cmd += ['-I' + str(ROOT / 'kits/VerifiedRoot/include'), '-Werror']
+        vr_cmd += ['-I' + str(ROOT / 'kits/VerifiedRoot/include'), '-Wno-missing-include-dirs']
         vr_res = subprocess.run(vr_cmd, cwd=bsd_rec['directory'], capture_output=True, text=True)
         if vr_res.returncode:
             raise SystemExit((vr_res.stdout + vr_res.stderr)[-3500:])

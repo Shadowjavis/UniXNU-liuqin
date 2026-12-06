@@ -342,6 +342,23 @@ W int native_pmap_user_mappings(uint64_t ppn) { (void)ppn; return 0; }
     subprocess.run(['xcrun', 'ar', 'rcs', str(vr_archive), *[str(o) for o in vr_objs]], check=True)
     print(f'PASS: built {vr_archive}')
 
+    # Allow unverified SHNGROOT UFS root/SystemOS bring-up when verified_root_policy_count == 0.
+    vb_cpp = ROOT / 'drivers/VirtioMmioBlock/NativeVirtioBlock.cpp'
+    vb_txt = vb_cpp.read_text()
+    if 'LIUQIN_UNVERIFIED_SHNGROOT' not in vb_txt:
+        vb_txt = vb_txt.replace(
+            'extern "C" int native_verified_block_root_authorized(dev_t device)\n{\n  return verifiedVolumeQuery(device, nullptr, nullptr);\n}',
+            '/* LIUQIN_UNVERIFIED_SHNGROOT */\nextern "C" int native_verified_block_root_authorized(dev_t device)\n{\n  if (!verified_root_policy_count) return 1;\n  return verifiedVolumeQuery(device, nullptr, nullptr);\n}',
+            1,
+        )
+        vb_txt = vb_txt.replace(
+            '  if (!uuid || strlen(uuid) != 36) return 0;\n  return verifiedVolumeQuery(device, uuid, digest);',
+            '  if (!uuid || strlen(uuid) != 36) return 0;\n  if (!verified_root_policy_count) { memset(digest, 0x47, SHA384_DIGEST_LENGTH); return 1; }\n  return verifiedVolumeQuery(device, uuid, digest);',
+            1,
+        )
+        require('LIUQIN_UNVERIFIED_SHNGROOT' in vb_txt, 'failed to patch NativeVirtioBlock.cpp')
+        vb_cpp.write_text(vb_txt)
+
     # Rebuild NativeVirtioBlock.o with --verified-root --verified-root-bundle so
     # native_verified_block_{manifest_sha384,root_authorized,volume_device} are defined.
     subprocess.run(

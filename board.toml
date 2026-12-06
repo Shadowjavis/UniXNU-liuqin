@@ -137,8 +137,10 @@ loader = "firmware"
 title = "iPadOS 17.7.11 (liuqin)"
 dram_size = "0x80000000"
 skip_setup_tool = "scripts/seed-data-skip-setup.py"
-panic_screen = false
+panic_screen = true
 kernel_args = [
+  "-v",
+  "debug=0x14e",
   "kt_fixed_zones=120",
   "-no_slto_panic",
   "ml-timeout-lock-panic-scale=40",

@@ -47,6 +47,8 @@ extern volatile uint32_t native_liuqin_gpu_stats[8] __attribute__((weak_import))
 extern char native_liuqin_gpu_phase[64] __attribute__((weak_import));
 extern char native_liuqin_gpu_log[2048] __attribute__((weak_import));
 extern uint32_t native_adreno_publish_stats(uint32_t *) __attribute__((weak_import));
+extern bool native_adreno_fences_detail(uint32_t *, uint32_t *, uint32_t *) __attribute__((weak_import));
+extern volatile uint32_t native_adreno_method_stats[20][4] __attribute__((weak_import));
 extern volatile uint32_t native_adreno_mount_fail[4] __attribute__((weak_import));
 extern volatile uint32_t native_adreno_cp_aperture[4] __attribute__((weak_import));
 extern volatile uint32_t native_adreno_table_switches[8] __attribute__((weak_import));
@@ -279,6 +281,19 @@ static size_t compose_slot(char *out, size_t cap, uint32_t slot, unsigned now, c
         snprintf(row, sizeof row,
                  "[metal who] open=%.16s,%.16s start=%.16s,%.16s rpt=%.63s | rpt2=%.63s",
                  d->opener[0], d->opener[1], d->starter[0], d->starter[1], d->report, d->report2);
+        at = put_line(out, at, cap, row);
+        uint32_t fsub = 0, fret = 0, fdet[3] = {0, 0, 0};
+        if (&native_adreno_fences_detail) native_adreno_fences_detail(&fsub, &fret, fdet);
+        snprintf(row, sizeof row,
+                 "[metal x] marks=%x,%x,%x,%x,%x,%x fences=%u/%u(%x/%x/%x) sub=%u/%u/%x wait=%u/%u/%x",
+                 d->marks[0], d->marks[1], d->marks[2], d->marks[3], d->marks[4], d->marks[5],
+                 fsub, fret, fdet[0], fdet[1], fdet[2],
+                 &native_adreno_method_stats ? native_adreno_method_stats[5][0] : 0u,
+                 &native_adreno_method_stats ? native_adreno_method_stats[5][1] : 0u,
+                 &native_adreno_method_stats ? native_adreno_method_stats[5][2] : 0u,
+                 &native_adreno_method_stats ? native_adreno_method_stats[6][0] : 0u,
+                 &native_adreno_method_stats ? native_adreno_method_stats[6][1] : 0u,
+                 &native_adreno_method_stats ? native_adreno_method_stats[6][2] : 0u);
         at = put_line(out, at, cap, row);
     }
 

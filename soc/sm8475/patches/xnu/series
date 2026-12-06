@@ -1,2 +1,3 @@
 native-smp-secondary.patch
 sheng-platform-power.patch
+timers-avoid-trapped-physical-timer.patch

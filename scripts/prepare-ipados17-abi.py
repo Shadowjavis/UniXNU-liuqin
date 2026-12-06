@@ -259,9 +259,12 @@ void native_verified_root_probe(void) {}
 #define W __attribute__((weak))
 W bool sm8550_apps_smmu_lock(void) { return true; }
 W void sm8550_apps_smmu_unlock(void) {}
+static volatile uint32_t liuqin_gcc_lock = 0;
 W bool sm8550_gcc_update32(volatile uint32_t *reg, uint32_t clear, uint32_t set) {
     if (!reg) return false;
+    while (__atomic_test_and_set(&liuqin_gcc_lock, __ATOMIC_ACQUIRE)) {}
     *reg = (*reg & ~clear) | set;
+    __atomic_clear(&liuqin_gcc_lock, __ATOMIC_RELEASE);
     return true;
 }
 W void ml_static_mfree_prepare(void) {}

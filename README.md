@@ -59,6 +59,15 @@ CLIENT calls=5 pid=90 type=0 status=00000000 class=IOMobileFramebufferUserClient
 | 16 GB/12 GB UEFI memory-map (community `uefi-sheng#10`) | Present (12 GiB unit boots, ~6.4 GiB usable) — not the UI blocker |
 | Author's own 17 build (`47645415127`) | Same limitation; his last 17 commit is "log Metal marks, GPU fence progress, and Submit/Wait" — he is still debugging this path |
 
+## Panel Vendor Note (`touch-fw`)
+
+Xiaomi Pad 6 Pro ships with two NT36532 dual-chip cascade LCD panels:
+
+- **Tianma (天马, `pid=0x5974`)**: `touch-fw=1`
+- **CSOT (华星, `pid=0x5973`)**: `touch-fw=0` (this branch's `board.toml` uses `0` for the CSOT unit)
+
+Using the wrong vendor firmware causes left/right half-screen touch inversion; simply switch `touch-fw=0` or `touch-fw=1` in `board.toml` (the boot image must be rebuilt).
+
 ## Boot arguments that matter on this unit
 
 ```

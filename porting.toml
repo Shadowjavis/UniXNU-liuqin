@@ -17,7 +17,7 @@ inputs = [
   "Official UniXNU Format 2 schema and UniXNU-sheng reference configuration targeting ipados-17.7.11-21H461",
 ]
 configuration = [
-  "board.toml selects os_profile=ipados-27.0.1-24A446 (arm64e), soc_source=sm8475, kit=sheng, and official UniXNU components.",
+  "board.toml selects os_profile=ipados-17.7.11-21H461 (arm64), soc_source=sm8475, kit=sheng, data_gib=210, touch-fw=0 (CSOT), boot-progress=2.",
   "payload.size_mib=160 keeps the assembled v4 boot.img at 161 MiB so it fits inside the 192 MiB boot_a partition.",
   "payload.runtime.launchd_job_environment sets CI_ENABLE_METAL_GPU=0 for iconservicesagent.",
 ]

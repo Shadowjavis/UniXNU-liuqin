@@ -100,6 +100,7 @@ disable-watchdogd=1 lite=1
 | --- | --- |
 | `boot17-near-perfect-data210.img` | normal boot (Data preserved, 210 GiB store, `boot-progress=2`); boots to userland/SpringBoard in 42 s, UI still absent |
 | `boot17-init-datareset.img` | one-shot Data initialization boot (`data-reset=1`); flash with a fresh `userdata` to create the 210 GiB store, then return to the normal image |
+| `userdata-17-v1.img.part01..05` | SHNGROOT userdata image (8.74 GiB, OS + SystemOS) split into 5 x 1.9 GiB parts because of the 2 GiB release-asset limit. Reassemble: `cat userdata-17-v1.img.part* > userdata-17-v1.img`, then `fastboot flash userdata userdata-17-v1.img` (needed only for the Data-init pass). |
 
 Both are `fastboot boot` images (RAM only). `boot_a` is flashed only when asked.
 

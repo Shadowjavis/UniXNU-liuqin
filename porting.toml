@@ -126,7 +126,7 @@ procedure = [
   "Boot with darwinboot-memory-outside enabled (Build 78 / Build 91) and verify /chosen outside ranges and stable desktop operation across all SMMU clients.",
 ]
 findings = [
-  "Porting the 5 upstream xnu-12377 outside-memory adoption patches and reserving 384 MiB UEFI top-down headroom in DRAM High Main lets XNU adopt 768 MiB + 2,686 MiB below gPhysBase for ~9.37 GiB (~10.06 GB) total usable RAM on 12 GB LPDDR5.",
+  "Porting the 5 upstream iPadOS 17 outside-memory adoption patches and reserving 384 MiB UEFI top-down headroom in DRAM High Main lets XNU adopt 768 MiB + 2,686 MiB below gPhysBase for ~9.37 GiB (~10.06 GB) total usable RAM on 12 GB LPDDR5.",
 ]
 completion = [
   "~9.37 GiB (~10.06 GB) of the 12 GB LPDDR5 and all peripheral SMMU windows operate stably under iPadOS 27.",
@@ -191,7 +191,7 @@ procedure = [
 findings = [
   "Experimental dpu-scanout=2 worked on DPU 8.1 (flips=6926, max=8.8ms) but caused visible flicker during heavy blur page transitions (e.g. Today View); setting dpu-scanout=0 (GPU presentation via fb-gpu=1) eliminated all flicker with 4,475 GPU frames and 0 rejections.",
   "KTZ8866 brightness control works cleanly with AppSync BacklightMode.dylib (bl=4/1009/req=43/wr=2047/err=0); AppleARMBacklight watches shownFrames while level==0 to restore lastLitLevel within 50 ms when power-button wake resumes rendering.",
-  "SoftwareAES registers IOAESAccelerator for 24A446, resolving AppleImage4's 240 s IOKit busy stall on /defaults.",
+  "SoftwareAES registers IOAESAccelerator for 21H461, resolving AppleImage4's 240 s IOKit busy stall on /defaults.",
 ]
 completion = [
   "Flicker-free 1800x2880 SpringBoard presentation and smooth KTZ8866 brightness control verified on hardware.",
@@ -281,7 +281,7 @@ inputs = [
 ]
 configuration = [
   "scripts/build-liuqin-ath11k.py compiles Linux v7.0.14 ath11k/MHI/QMI with UniXNU Ath12kWifi shared station ABI and links into libNativeLegacyDisplay.late.a.",
-  "patches/xnu-12377/sheng-wifi-association-event.patch allows 540-byte KEV_IEEE80211_CLASS events; kernel_args enable wifi=1.",
+  "patches/xnu-12377/sheng-wifi-association-event.patch allows 540-byte KEV_IEEE80211_CLASS events (the xnu-12377 directory keeps the author's name for the shared SoC patch set); kernel_args enable wifi=1.",
 ]
 procedure = [
   "Open Settings -> Wi-Fi, scan 2.4 GHz / 5 GHz networks, join a WPA2 network, verify DHCP lease and Safari browsing.",
@@ -403,13 +403,13 @@ inputs = [
 ]
 configuration = [
   "scripts/package.sh follows the UniXNU Format 2 packaging contract.",
-  ".github/workflows/macos-build.yml builds the arm64e iPadOS 27.0.1 kernel, MH_FILESET prelink, UEFI firmware, Turnip/Metal/AppSync runtime, and 161 MiB boot.img.",
+  ".github/workflows/macos-build.yml builds the arm64 iPadOS 17.7.11 kernel, MH_FILESET prelink, UEFI firmware, Turnip/Metal/AppSync runtime, and 161 MiB boot.img.",
 ]
 procedure = [
-  "Dispatch .github/workflows/macos-build.yml on GitHub Actions macos-26 and download the liuqin-ipados27-bootimg artifact.",
+  "Dispatch .github/workflows/macos-build.yml on GitHub Actions macos-26 and download the liuqin-ipados17-bootimg artifact.",
 ]
 findings = [
-  "GitHub Actions macos-26 reproducibly builds the complete arm64e iPadOS 27.0.1 boot.img end-to-end.",
+  "GitHub Actions macos-26 reproducibly builds the complete arm64 iPadOS 17.7.11 boot.img end-to-end.",
   "Setting payload.size_mib=160 keeps the output boot.img at 161 MiB so it can be flashed directly to boot_a (192 MiB) without repacking.",
 ]
 completion = [

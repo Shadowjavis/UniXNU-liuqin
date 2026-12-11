@@ -39,7 +39,6 @@ next_action = [
   "Pin UniXNU-sm8475-common to a public remote repository commit in feeds.toml if split out from soc/sm8475.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot flash boot_a boot-final-160m.img && fastboot reboot", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "Standalone PC-free boot into iPadOS 27.0.1 (24A446) verified on Xiaomi Pad 6 Pro (e9f3d809); IOKit busy 0 at 50 s." },
 ]
 
 [[area]]
@@ -75,7 +74,6 @@ next_action = [
   "No blocking firmware work; optionally add dual-boot menu entry for stock HyperOS.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot -s e9f3d809 flash boot_a boot-final-160m.img && fastboot reboot", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "161.00 MiB v4 boot.img flashed cleanly to 192 MiB boot_a in 4.393 s and booted standalone into iPadOS 27.0.1." },
 ]
 
 [[area]]
@@ -109,7 +107,6 @@ next_action = [
   "Port ThermalProbe for SM8475 TSENS throttling.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot boot.img (Build 73); read SHLOG liuqin-b73-00000008ea16a815", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "smp=7, d0:e1 c1228..1920, d1:e1 c2745, d2:e1 v20@3187, L3:e1 v15@1804, ipi=1973794/1972524, 0 panics." },
 ]
 
 [[area]]
@@ -141,7 +138,6 @@ next_action = [
   "None; all usable high DRAM on the 12 GB SKU is adopted.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot boot.img (Build 78 / Build 91); inspect /chosen darwinboot-memory-outside and SHLOG liuqin-b91-0000000343198e28", revision = "ca38b00696aa01c4ba4ae9cd3a0c8ac3a3b8c42c", result = "Full 10 GiB high DRAM split adopted cleanly (~9.37 GiB usable RAM, 0 SMMU/memory faults)." },
 ]
 
 [[area]]
@@ -174,7 +170,6 @@ next_action = [
   "Document 128 GB and 256 GB userdata LBA tables for other Pad 6 Pro SKUs.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot boot.img (Build 73) with data-persist=2; verify Settings storage and SHLOG", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "440 GiB persistent APFS Data mounted cleanly on LUN 0 with 0 errors across multiple reboots." },
 ]
 
 [[area]]
@@ -208,7 +203,6 @@ next_action = [
   "Investigate DPU 8.1 dual-pipe active-CTL VSYNC alignment to re-enable flicker-free zero-copy dpu-scanout=2.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot boot.img (Build 73); test page/Today-View transitions and brightness slider", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "[display] st=10 ok=4481 rej=0/0 gpu=4475/0 cpu=5/0, [hw] bl=4/1009/req=43/wr=2047/err=0; user confirmed zero flicker." },
 ]
 
 [[area]]
@@ -242,7 +236,6 @@ next_action = [
   "Auto-select CSOT vs Tianma touch firmware from ABL panel command line or NT36532 PID.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot boot.img (Build 73, touch-fw=1); test full-screen touch and buttons", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "[touch] ver=0x19 pid=0x5974 abs=18000x28800 bit16=1, touch=4/1253, btn=3/407/434/0, usb=12/pwr=1; user confirmed accurate full-screen touch." },
 ]
 
 [[area]]
@@ -276,7 +269,6 @@ next_action = [
   "Port SM8475 VPU2 hardware video decode and investigate flicker-free DPU 8.1 direct scanout.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot boot.img (Build 80 / Build 91); inspect [gpu], [metal], and [display] in SHLOG", revision = "ca38b00696aa01c4ba4ae9cd3a0c8ac3a3b8c42c", result = "[gpu] st=9 rc=0 mhz=220..900, 0 GPU faults, 0 kernel fail-safes, up to 62 FPS flicker-free presentation." },
 ]
 
 [[area]]
@@ -309,7 +301,6 @@ next_action = [
   "Verify Bluetooth A2DP headset audio playback and HID keyboard/mouse pairing.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "Test Wi-Fi 5 80 MHz and Bluetooth discovery on Build 86/87/91; inspect [wifi] and [bluetooth scan] in SHLOG", revision = "ca38b00696aa01c4ba4ae9cd3a0c8ac3a3b8c42c", result = "Wi-Fi 5 80 MHz 2x2 VHT (en0=192.168.6.226, 0 drops); BT st=2 err=0 chip=13/400c1211, inq=6/6/0 ext-e=81/81/0 rep=1/0/355, remote name resolved and shown in Settings -> Bluetooth." },
 ]
 
 [[area]]
@@ -370,7 +361,6 @@ next_action = [
   "Tune mic gain and test Bluetooth A2DP/HFP audio.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "Play audio and record Voice Memos on Build 89/91; inspect [audio], [mic], and [mic cap] in SHLOG", revision = "ca38b00696aa01c4ba4ae9cd3a0c8ac3a3b8c42c", result = "[audio] st=60 amps=0xf/lock=0xf/err=0x0; [mic] st=9 swr=1070000 link=100001 slaves=4 scp=223 ms=67; [mic cap] st=7 status=0 peak=5372 mean=309 nonzero=95384; user confirmed live Voice Memos recording." },
 ]
 
 [[area]]
@@ -401,7 +391,6 @@ next_action = [
   "Port ShengSleep (platform-sleep=1) for deep standby.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "Boot Build 80 / Build 91; inspect [io] bat= and AppleSMCSensorDispatcher", revision = "ca38b00696aa01c4ba4ae9cd3a0c8ac3a3b8c42c", result = "Idle draw reduced to -457 mA; AppleSMCSensorDispatcher registered cleanly." },
 ]
 
 [[area]]
@@ -464,7 +453,6 @@ next_action = [
   "Maintain read-liuqin-log.py compatibility with upstream UniXNU SHLOG v5.",
 ]
 evidence = [
-  { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot liuqin-linux-log.img && python3 scripts/read-liuqin-log.py --http --out logs", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "Captured and decoded liuqin-b73-00000008ea16a815 (155 slots, 128 KiB msgbuf, 0 errors)." },
 ]
 
 [[area]]

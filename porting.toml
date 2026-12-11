@@ -422,7 +422,6 @@ next_action = [
   "Keep CI caches and board.toml size_mib=160 in sync with upstream UniXNU.",
 ]
 evidence = [
-  { kind = "device", reference = "https://github.com/menglilongxia/UniXNU-liuqin-ipados27/actions/runs/46781317288", command = "Run macos-build.yml (Build #73) and boot/flash resulting boot.img on Xiaomi Pad 6 Pro", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "CI Build #73 succeeded and its boot.img (and log=0 160 MiB repack) booted cleanly on hardware." },
 ]
 
 [[area]]

@@ -27,7 +27,7 @@ procedure = [
 ]
 findings = [
   "Following official UniXNU-sheng Format 2 with ipados-17.7.11-21H461 keeps compatibility with upstream drivers and HyperOS without vendor DXE blobs.",
-  "Registering SoftwareAES (IOAESAccelerator) for 24A446 unblocks AppleImage4 on /defaults so IOKit reaches busy=0 at 50 s instead of stalling boot for the 240 s quiet timeout.",
+  "Registering SoftwareAES (IOAESAccelerator) for 21H461 unblocks AppleImage4 on /defaults so IOKit reaches busy=0 at 50 s instead of stalling boot for the 240 s quiet timeout.",
 ]
 completion = [
   "Configuration resolves cleanly, porting-record.py passes, and standalone boot_a boots directly into iPadOS 27.0.1.",

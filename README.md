@@ -1,5 +1,8 @@
 # UniXNU-liuqin (Xiaomi Pad 6 Pro)
 
+> Based on [menglilongxia/UniXNU-liuqin-ipados27](https://github.com/menglilongxia/UniXNU-liuqin-ipados27) (build 91 baseline) and [UniXNU-sheng](https://github.com/UniXNU/UniXNU-sheng).
+
+
 Official **UniXNU Format 2** device repository for **Xiaomi Pad 6 Pro** (`liuqin`, Qualcomm SM8475 / Snapdragon 8+ Gen 1, 12GB + 512GB) running **standalone iPadOS 27.0.1 (`24A446`, `arm64e`, `xnu-12377.121.6`)**.
 
 For full hardware inputs, technical findings, and device-verified evidence, see the authoritative porting record in [porting.toml](porting.toml) and [reports/build73-daily-driver.md](reports/build73-daily-driver.md).

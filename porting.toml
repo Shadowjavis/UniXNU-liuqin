@@ -3,8 +3,8 @@ schema_version = 1
 [device]
 name = "liuqin"
 soc = "SM8475"
-os_profile = "ipados-27.0.1-24A446"
-summary = "Xiaomi Pad 6 Pro (liuqin, Qualcomm SM8475, 12GB/512GB) running standalone iPadOS 27.0.1 (24A446, arm64e) under UniXNU Format 2 with Adreno 730 Metal, 440 GiB persistent APFS, QCA6490 Wi-Fi, 4xCS35L41 quad speakers, and NT36532 full-screen touch."
+os_profile = "ipados-17.7.11-21H461"
+summary = "Xiaomi Pad 6 Pro (liuqin, Qualcomm SM8475, 12GB/256GB, CSOT panel) running standalone iPadOS 17.7.11 (21H461, arm64) under UniXNU Format 2: kernel boots, 210 GiB persistent APFS Data mounted, QCA6490 Wi-Fi, 4xCS35L41 audio, NT36532 touch; the UI (legacy display swap) is not yet presented."
 
 [[area]]
 id = "configuration"

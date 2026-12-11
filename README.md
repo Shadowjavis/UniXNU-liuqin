@@ -1,62 +1,99 @@
-# UniXNU-liuqin (Xiaomi Pad 6 Pro)
+# iPadOS 17.7.11 (21H461) on Xiaomi Pad 6 Pro — branch status
 
-> **Note:** This `ipados17` branch targets **iPadOS 17.7.11 (21H461)** on the 12 GB + 256 GB unit. See [IPADOS17-STATUS.md](IPADOS17-STATUS.md) for the current bring-up state and the boot images. Everything below describes the 27 line (the 27 documentation was kept for reference).
+Branch `ipados17` of this repository targets **iPadOS 17.7.11 (21H461, `xnu-11215`)**
+on the Xiaomi Pad 6 Pro (`liuqin`, SM8475, 12 GB LPDDR5 + 256 GB UFS 3.1, CSOT panel).
 
+The `main`/27 documentation in [README.md](README.md) does not apply to this branch.
 
-Official **UniXNU Format 2** device repository for **Xiaomi Pad 6 Pro** (`liuqin`, Qualcomm SM8475 / Snapdragon 8+ Gen 1, 12GB + 512GB) running **standalone iPadOS 27.0.1 (`24A446`, `arm64e`, `xnu-12377.121.6`)**.
+## What works (hardware-verified on this unit, 2026-12-12)
 
-For full hardware inputs, technical findings, and device-verified evidence, see the authoritative porting record in [porting.toml](porting.toml) and [reports/build73-daily-driver.md](reports/build73-daily-driver.md).
-
-## Hardware Status (`ipados-27.0.1-24A446`)
-
-| Subsystem | Status | Notes |
+| Subsystem | Status | Evidence |
 | --- | --- | --- |
-| **UEFI & Standalone Boot** | Verified | `uefi-sheng` (`WaipioPkg`) + `SimpleFbDxe`, Android v4 `boot.img` (161 MiB, fits 192 MiB `boot_a`), works on HyperOS without vendor DXE blobs |
-| **CPU & Scheduler** | Verified | 8-core SMP (`smp=7`), 2.02 GHz E / 2.75 GHz Gold / 3.19 GHz Prime / 1.80 GHz L3, `armcpu-edge=1` + `armcpu-self-ipi=1`, screen-off standby cap |
-| **Memory** | Verified | **~9.37 GiB (~10.06 GB)** usable RAM on 12 GB LPDDR5 (`6 GiB` managed + `darwinboot-memory-outside` adoption across `0x800000000..0xA80000000`) |
-| **Storage (UFS 3.1)** | Verified | `ShengUfs` LUN 0, verified OS/SystemOS/App Cryptex + **440 GiB persistent APFS Data** (`data-persist=2`) |
-| **Display & Backlight** | Verified | 1800×2880 flicker-free GPU presentation (`dpu-scanout=0`, `fb-gpu=1`, ~62 FPS) + KTZ8866 brightness slider & automatic wake backlight restore |
-| **GPU (Adreno 730)** | Verified | GMU 730.1 + ZAP + Turnip/Metal + **13-level GPU DCVS (`gpu-dcvs=1`, 220–900 MHz + 220 MHz screen-off floor)** |
-| **Fast Boot (`SoftwareAES`)** | Verified | 24A446 `IOAESAccelerator` unblocks `AppleImage4` on `/defaults` (`IOKit busy 0` at 50 s, eliminates 240 s boot stall) |
-| **Touch & Buttons** | Verified | Novatek NT36532 dual-cascade 16-bit full-screen multi-touch (`touch-fw=0` CSOT / `touch-fw=1` Tianma) + PMIC power/volume buttons |
-| **Wi-Fi (QCA6490)** | Verified | PCIe0 + MHI + `ath11k`, **Wi-Fi 5 (802.11ac 80 MHz, 866 Mbps)**, 2.4/5 GHz scan, WPA2, DHCP IPv4, 0 drops |
-| **Bluetooth (QCA6490)** | Verified | **QCA6490 UART20 (`QcaBluetooth`, 3.2 Mbps + IBS + `hpbtfw21.tlv`/`hpnv21g.bin`)**, `bluetoothd` + `BlueTool`, BLE & Classic discovery verified |
-| **Audio (Speakers + Mic)** | Verified | **4×CS35L41 quad speakers + WCD938x SoundWire v1.7.0 onboard microphone (`audio=5`)** + ADSP AudioReach + `ShengAudio.driver` HAL |
-| **Thermal, Battery & USB** | Verified | **SM8475 TSENS dual-controller thermal pressure (`thermal=1 thermal-level=1`)** + ADSP PMIC GLINK battery telemetry (idle draw down to -457 mA) + DWC3 USB OTG |
-| **Video Decode / IMU** | Planned / Unsupported | SM8475 VPU2 (Iris HFI Gen1) VideoToolbox & deep `platform-sleep=1` pending; no ADSP SSC gyroscope driver (use AssistiveTouch Rotate) |
+| UEFI + BootShim + DarwinBoot | Verified | `ANDROID!` v4 `boot.img`, single DTB, `fastboot boot` only (no flash) |
+| XNU boot (21H461 kernel) | Verified | BootLog `uptime=310s`, `state=2`, `rounds=155`; GPU `st=9`, `metal pub=4/1` |
+| Root volume mount | Verified | `Got boot device = ... DawnUpdate21H461 ... OS@1`, `mount-complete` |
+| Persistent Data (210 GiB) | Verified | `disk1s1 mounting volume Data` / `mount-complete`; `dev_init block count 55050240` (210 GiB) |
+| Userland launch | Verified | `launchd` → `Early boot complete` (40.9 s) → `SpringBoard[27]` (42 s) → `backboardd` Metal (`opens=4`) |
+| Touch (CSOT, `pid=0x5973`) | Verified | `touch=4/6088`, `touch-reports=1351`, 16-bit full-screen reports |
+| Wi-Fi (QCA6490) | Verified | `[wifi] st=10 ... bss=33`, `ath11k` scanning |
+| Audio (4× CS35L41 + WCD938x) | Verified | `[audio] st=60`, `amps=0xf` |
+| Data volume initialization | Verified | one `data-reset=1` boot: `data-persist=2` + 210 GiB seed store, then normal boot keeps it (`resumed`, no reset) |
 
-## Panel Vendor Note (`touch-fw`)
+## What does not work yet — the UI never presents
 
-Xiaomi Pad 6 Pro ships with two NT36532 dual-chip cascade LCD panels:
-- **Tianma (天马, `pid=0x5974`)**: `touch-fw=1` (default in `board.toml`)
-- **CSOT (华星, `pid=0x5973`)**: `touch-fw=0`
+The system boots, the Data volume is mounted and writable, every daemon starts, the
+GPU/Metal stack is up — but the screen keeps showing the boot diagnostics page
+and **no UI ever appears**.
 
-Using the wrong vendor firmware causes left/right half-screen touch inversion; simply switch `touch-fw=0` or `touch-fw=1` in `board.toml`.
+BootLog rows (310 s boot, GPU healthy):
 
-## Building (`macos-26` GitHub Actions)
+```
+[display] st=10 ok=0 rej=0/0 gpu_fb=0/0x0 copy=0 ... gpu=0/0 cpu=0/0
+[dpu]     flips=0 fb=0
+SWAP calls=0 accepted=0 reason=0 COPY calls=0 ...
+CLIENT calls=5 pid=90 type=0 status=00000000 class=IOMobileFramebufferUserClient
+```
 
-1. Fork or clone this repository and add the repository secret `UNIXNU_UNIQUE_CHIP_ID` (8 hex digits).
-2. Adjust `[userdata]` (`last_lba`) and `data_gib` in `board.toml` if your tablet is the 128 GB or 256 GB SKU (default is 512 GB, `data_gib = 440`).
-3. Trigger `.github/workflows/macos-build.yml` (`workflow_dispatch`) and download the `liuqin-ipados27-bootimg` artifact.
+- The UI (pid 90, `IOMobileFramebufferUserClient`) **opens the framebuffer 5 times
+  successfully (`status=0`) but never submits a swap** (`SWAP calls=0`).
+- `native_legacy_stage=10`, `native_legacy_pm_stage=4` — the offline legacy display
+  probe finished its own lifecycle, but it is an **offline instrument**
+  (`Bounded offline original lifecycle instrument; no desktop claim.` in
+  `package/LegacyDisplayProbe.cpp`), not a desktop display path.
+- Consequences: `boot_progress_display_owned` stays 0, so the diagnostic banner
+  keeps painting the GOP framebuffer and `display ok=0`.
 
-## Safe Testing & Standalone Installation
+### Dead ends explored
 
-1. **Test non-destructively in RAM first** (never overwrites any partition):
-   ```bash
-   fastboot --set-active=a
-   fastboot boot boot.img
-   ```
-2. **Initialize the persistent APFS Data volume once**: pass `data-reset=1` on the first boot (or use the UEFI menu reset option), then boot normally with `data-persist=2`.
-3. **Standalone PC-free installation (optional)**: back up your stock `boot_a` partition first, verify its SHA-256, and then flash:
-   ```bash
-   fastboot --set-active=a
-   fastboot flash boot_a boot.img
-   fastboot reboot
-   ```
-   To restore stock HyperOS at any time, flash your backed-up stock `boot_a.img` back to `boot_a`.
+| Attempt | Result |
+| --- | --- |
+| Remove `boot-progress=2` (nobanner build) | **UEFI menu never appears**, stuck on green/blue/magenta bars; the rebuilt UEFI FD differs from the working one by 922 KB, and `boot_progress_bind` is the 17-kernel's framebuffer/console bind — removing it breaks early boot |
+| `boot-progress=0` (same-length patch of the working `boot.img`) | Same bars stuck; confirms `boot-progress` must be 1 or 2 |
+| `boot-progress=1` (armed) | Banner is still drawn (title `UniXNU boot diagnostics ...`), UI starvation unchanged |
+| `banner=0` | Only disables touch_overlay/crash_banner; `draw()` has no banner switch |
+| `boot-diag-resume=<n>` | Needs `boot_progress_display_owned` first, which never happens because UI never swaps |
+| Data volume suspicion | Ruled out: `nobanner` dies in UEFI (BootLog never updates), kernel never starts, Data is never touched |
+| 16 GB/12 GB UEFI memory-map (community `uefi-sheng#10`) | Present (12 GiB unit boots, ~6.4 GiB usable) — not the UI blocker |
+| Author's own 17 build (`47645415127`) | Same limitation; his last 17 commit is "log Metal marks, GPU fence progress, and Submit/Wait" — he is still debugging this path |
 
-## References
+## Boot arguments that matter on this unit
 
-- [UniXNU Documentation](https://unixnu.com/)
-- [Device Porting Record (`porting.toml`)](porting.toml)
-- [Build 73 Verification Report](reports/build73-daily-driver.md)
+```
+-v debug=0x14e kt_fixed_zones=120 -no_slto_panic ml-timeout-lock-panic-scale=40
+offline-legacy-register=1 offline-legacy-gop=1 offline-legacy-unit-scale=2
+offline-legacy-pm=1 offline-legacy-validate=1 offline-legacy-transfer=1
+offline-legacy-cpu-present=1 offline-legacy-phase=4
+offline-mobile-graphics-client=1 offline-mobile-graphics-load=1 offline-apfs-load=1
+boot-progress=2 -apfs_shared_datavolume offline-key-events=1 native-ufs-root=1
+pmgr=2 aks=1 offline-hid-input=1 offline-hid-home=1 touch=4 touch-hid=1 touch-fw=0
+buttons=1 backlight=1 cpufreq=4 cpufreq-l3=1 smp=1 dpu-scanout=0 gpu-power=9
+gpu-metal=1 gpu-dcvs=1 gpu-dcvs-min=5 gpu-dcvs-boost-ms=1200 thermal=1
+thermal-level=1 fb-gpu=1 banner=0 gpu-addon=1 log=1 build-tag=liuqin-ios17
+adsp=2 battery=1 audio=5 wifi=1 board-clock=3 vsync=120 vsync-fixed=1
+armcpu-self-ipi=1 armcpu-edge=1 data-persist=2 sheng-data-persist=2 staged-apps=1
+disable-watchdogd=1 lite=1
+```
+
+- `data_gib = 210` in `board.toml` (the store window must be ≤ partition − 1 GiB reserve
+  ≈ 224.8 GiB on the 225.09 GiB userdata; larger values are refused with `size`).
+- `touch-fw=0` for the CSOT panel (`pid=0x5973`); `1` is Tianma (`pid=0x5974`).
+- The Data store is initialized once with `data-reset=1`; afterwards boot normally
+  (never keep `data-reset=1` in the image or every boot wipes it).
+- **Only `fastboot boot`** has been used — nothing was flashed except `boot_a` and a
+  full `userdata` image in this session.
+
+## Images
+
+| File | Purpose |
+| --- | --- |
+| `boot17-near-perfect-data210.img` | normal boot (Data preserved, 210 GiB store, `boot-progress=2`); boots to userland/SpringBoard in 42 s, UI still absent |
+| `boot17-init-datareset.img` | one-shot Data initialization boot (`data-reset=1`); flash with a fresh `userdata` to create the 210 GiB store, then return to the normal image |
+
+Both are `fastboot boot` images (RAM only). `boot_a` is flashed only when asked.
+
+## Next step
+
+Either the legacy display backend must implement the desktop swap lifecycle
+(UI must reach `IOMobileFramebufferLegacy::kickSwapQueue`/`completeCurrentSwap`),
+or this branch waits for the author to finish the Metal/swap bring-up he is
+still logging. The 27 branch (build 73) remains the daily-driver candidate.

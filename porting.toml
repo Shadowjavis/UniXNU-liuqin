@@ -22,7 +22,7 @@ configuration = [
   "payload.runtime.launchd_job_environment sets CI_ENABLE_METAL_GPU=0 for iconservicesagent.",
 ]
 procedure = [
-  "Run ./unixnu defconfig liuqin_ipados27_defconfig -D ../UniXNU-liuqin && ./unixnu status --json.",
+  "Run ./unixnu defconfig liuqin_ipados17_defconfig -D ../UniXNU-liuqin && ./unixnu status --json.",
   "Run python3 scripts/porting-record.py check --device ../UniXNU-liuqin.",
 ]
 findings = [

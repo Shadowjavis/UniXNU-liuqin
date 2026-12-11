@@ -5,7 +5,7 @@ name = "liuqin"
 soc = "SM8475"
 soc_source = "sm8475"
 os_profile = "ipados-27.0.1-24A446"
-description = "Xiaomi Pad 6 Pro (liuqin, SM8475, 12GB/512GB)"
+description = "Xiaomi Pad 6 Pro (liuqin, SM8475, 12GB/256GB, CSOT panel)"
 # Maps device package/ to tree/kits/sheng as required by build-sheng-source-storage.py.
 kit = "sheng"
 
@@ -16,7 +16,7 @@ kit = "sheng"
 # Standard liuqin LUN 0 GPT places userdata (sda35) at first_lba = 0x2A1600 (2758144):
 #   last_lba = 0x2A1600 + 0x73D3DFB - 1 = 0x76753FA (124212218)
 first_lba = 2758144
-last_lba = 124212218
+last_lba = 61702138
 lba_bytes = 4096
 
 [components]
@@ -201,7 +201,7 @@ kernel_args = [
   "offline-hid-home=1",
   "touch=4",
   "touch-hid=1",
-  "touch-fw=1",
+  "touch-fw=0",
   "buttons=1",
   "backlight=1",
   "cpufreq=4",
@@ -246,7 +246,7 @@ kernel_args = [
 tool = "scripts/build-boot-runtime.py"
 target = "ios27"
 build = "24A446"
-data_gib = 440
+data_gib = 210
 skip_setup = true
 trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
 wallpapers = ["ipados27", "ipados27-floating"]

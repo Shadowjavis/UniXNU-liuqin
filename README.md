@@ -1,9 +1,9 @@
-# iPadOS 17.7.11 (21H461) on Xiaomi Pad 6 Pro — branch status
+# iPadOS 17.7.11 (21H461) on Xiaomi Pad 6 Pro - branch status
 
 Branch `ipados17` of this repository targets **iPadOS 17.7.11 (21H461, `xnu-11215`)**
 on the Xiaomi Pad 6 Pro (`liuqin`, SM8475, 12 GB LPDDR5 + 256 GB UFS 3.1, CSOT panel).
 
-The `main`/27 documentation in [README.md](README.md) does not apply to this branch.
+The 27 line lives on the [ipados27](https://github.com/Shadowjavis/UniXNU-liuqin/tree/ipados27) branch; this branch is iPadOS 17 only.
 
 ## What works (hardware-verified on this unit, 2026-12-12)
 

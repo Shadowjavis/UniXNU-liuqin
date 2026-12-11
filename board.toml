@@ -140,7 +140,7 @@ skip_setup_tool = "scripts/seed-data-skip-setup.py"
 panic_screen = true
 kernel_args = [
   "-v",
-  "debug=0x14e",
+  "debug=0",
   "kt_fixed_zones=120",
   "-no_slto_panic",
   "ml-timeout-lock-panic-scale=40",

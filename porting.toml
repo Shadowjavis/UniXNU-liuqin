@@ -30,7 +30,7 @@ findings = [
   "Registering SoftwareAES (IOAESAccelerator) for 21H461 unblocks AppleImage4 on /defaults so IOKit reaches busy=0 at 50 s instead of stalling boot for the 240 s quiet timeout.",
 ]
 completion = [
-  "Configuration resolves cleanly, porting-record.py passes, and standalone boot_a boots directly into iPadOS 27.0.1.",
+  "Configuration resolves cleanly and standalone boot_a boots into iPadOS 17.7.11 userland (Data mounted, SpringBoard starts; UI pending the legacy display swap).",
 ]
 limits = [
   "board.toml [userdata] targets the 512GB SKU (last_lba=124212218); 128GB/256GB SKUs require adjusting last_lba and data_gib.",

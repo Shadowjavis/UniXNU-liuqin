@@ -91,7 +91,7 @@ def main():
     parser.add_argument('--os-image', type=Path, help='OS disk image or .aea from unixnu ipsw fetch OS')
     parser.add_argument('--output', type=Path, required=True, help='liuqin-data.dbr')
     parser.add_argument('--gib', type=int, default=64)
-    parser.add_argument('--build', default='24A446')
+    parser.add_argument('--build', default='21H461')
     parser.add_argument('--skip-setup', action='store_true')
     parser.add_argument('--if-missing', action='store_true', help='reuse an existing seed and only rescan it')
     args = parser.parse_args()

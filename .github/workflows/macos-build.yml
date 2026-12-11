@@ -1,6 +1,6 @@
 name: macOS iPadOS 27 Build (liuqin)
 
-# Builds the official arm64e iPadOS 27.0.1 (24A446) MH_FILESET prelinked XNU
+# Builds the official arm64 iPadOS 17.7.11 (21H461) MH_FILESET prelinked XNU
 # kernel (Apple Clang + LTO), UniXNU EFI package, liuqinPkg UEFI firmware
 # (with v4 vendor_ramdisk FAT scanner), payload, and boot.img on macos-26.
 

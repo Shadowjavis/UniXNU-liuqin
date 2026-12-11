@@ -118,7 +118,7 @@ ENABLE_SECUREBOOT = "1"
 DEVICE_MODEL = "liuqin"
 MEMORY_PROTECTION = "TRUE"
 SHIP_MODE = "FALSE"
-BUILDID_STRING = "liuqin-ipados27"
+BUILDID_STRING = "liuqin-ipados17"
 
 [bootimg]
 dtb = "build/liuqin/liuqin.dtb"

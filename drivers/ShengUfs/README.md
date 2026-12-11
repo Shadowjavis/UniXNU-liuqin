@@ -24,7 +24,7 @@ compiler-generated arm64e pointer authentication.
 `native-source-storage=1 native-ufs-root=1` selects verified root windows. Their
 policies are authenticated before source-class registration. The root-policy
 bundle travels in `kernel.macho.vroot`; only the owner public anchor is linked
-into the kernel. On sheng this path serves the iPadOS 27.0.1 (24A446) root and Data.
+into the kernel. On sheng this path serves the iPadOS 17.7.11 (21H461) root and Data.
 
 ## APFS container storage
 

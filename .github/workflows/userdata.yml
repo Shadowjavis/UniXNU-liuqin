@@ -1,6 +1,6 @@
 name: macOS userdata image (liuqin)
 
-# Builds the raw SHNGROOT userdata image (iPadOS 27.0.1 24A446 OS + SystemOS)
+# Builds the raw SHNGROOT userdata image (iPadOS 17.7.11 21H461 OS + SystemOS)
 # for the Xiaomi Pad 6 Pro (liuqin) userdata partition using macOS /usr/bin/aea.
 
 on:

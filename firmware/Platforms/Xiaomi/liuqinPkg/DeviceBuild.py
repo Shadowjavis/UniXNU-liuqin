@@ -127,7 +127,7 @@ class PlatformBuilder(UefiBuilder, BuildSettingsManager):
         self.env.SetValue("EMPTY_DRIVE", "FALSE", "Default to false")
         self.env.SetValue("RUN_TESTS", "FALSE", "Default to false")
         self.env.SetValue("SHUTDOWN_AFTER_RUN", "FALSE", "Default to false")
-        self.env.SetValue("BLD_*_BUILDID_STRING", "liuqin-ipados27", "Default")
+        self.env.SetValue("BLD_*_BUILDID_STRING", "liuqin-ipados17", "Default")
         self.env.SetValue("BUILDREPORTING", "TRUE", "Enabling build report")
         self.env.SetValue("BUILDREPORT_TYPES", "PCD DEPEX FLASH BUILD_FLAGS LIBRARY FIXED_ADDRESS HASH", "Default")
         self.env.SetValue("BLD_*_MEMORY_PROTECTION", "TRUE", "Default")

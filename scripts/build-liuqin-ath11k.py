@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build Linux v7.0.14 ath11k PCI/MHI for Xiaomi Pad 6 Pro (liuqin, SM8475, QCA6490)
-using UniXNU/Ath12kWifi's shared station ABI, targeting arm64e iPadOS 27 (24A446).
+using UniXNU/Ath12kWifi's shared station ABI, targeting arm64 iPadOS 17 (21H461).
 
 Also generates build/liuqin-wifi/LiuqinWifiInputs.h from configs/liuqin-wifi-sm8475.json.
 """

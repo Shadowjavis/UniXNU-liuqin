@@ -14,7 +14,7 @@ paths = ["board.toml", "feeds.toml", "configs/**", ".github/**", ".gitignore", "
 inputs = [
   "Xiaomi Pad 6 Pro (liuqin), Qualcomm SM8475 (Cape), 12GB LPDDR5 + 512GB UFS 3.1",
   "fastboot getvar all (2026-11-24): product=liuqin, socid=531 (0x213), unlocked=yes, current-slot=a",
-  "Official UniXNU Format 2 schema and UniXNU-sheng reference configuration targeting ipados-27.0.1-24A446",
+  "Official UniXNU Format 2 schema and UniXNU-sheng reference configuration targeting ipados-17.7.11-21H461",
 ]
 configuration = [
   "board.toml selects os_profile=ipados-27.0.1-24A446 (arm64e), soc_source=sm8475, kit=sheng, and official UniXNU components.",

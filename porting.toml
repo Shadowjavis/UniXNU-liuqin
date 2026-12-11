@@ -466,3 +466,28 @@ next_action = [
 evidence = [
   { kind = "device", reference = "reports/build73-daily-driver.md", command = "fastboot boot liuqin-linux-log.img && python3 scripts/read-liuqin-log.py --http --out logs", revision = "9ac08a50a0b3f953d1938344d9f751cc77947046", result = "Captured and decoded liuqin-b73-00000008ea16a815 (155 slots, 128 KiB msgbuf, 0 errors)." },
 ]
+
+[[area]]
+id = "ipados17-bringup"
+status = "partially-verified"
+components = ["LeapFrog", "XnuPrelink", "DarwinBoot", "ShengUfs", "NativeUfs", "NativeRamBlock", "NativeLegacyDisplay"]
+paths = ["board.toml", "patches/**", "package/LegacyDisplayProbe.cpp", "scripts/build-gop-legacy-display.py", "IPADOS17-STATUS.md"]
+inputs = [
+  "Xiaomi Pad 6 Pro (liuqin), SM8475, 12GB LPDDR5 + 256GB UFS 3.1, CSOT panel (touch pid 0x5973)",
+  "iPadOS 17.7.11 (21H461) userdata image (SHNGROOT, 8.74 GiB), sha256 fd43ee7035ce185ce4215ac93fdc006fd784a54b3b7442e21457c226cbe03093",
+  "fastboot boot only (RAM), boot_a flashed only for the data-reset initialization pass",
+]
+configuration = [
+  "board.toml selects os_profile=ipados-17.7.11-21H461 (arm64), data_gib=210 (store window <= partition - 1 GiB reserve), touch-fw=0 for the CSOT panel, boot-progress=2 retained (17 kernel framebuffer/console bind).",
+]
+procedure = [
+  "fastboot boot boot17-init-datareset.img with a fresh userdata (one data-reset=1 boot writes the 210 GiB store).",
+  "fastboot boot boot17-near-perfect-data210.img afterwards (Data resumed, no reset).",
+]
+evidence = [
+  "BootLog boot_id=425454460 uptime=310s state=2 rounds=155 (2026-12-12).",
+  "disk1s1 mount-complete volume Data, block count 55050240 (210 GiB).",
+  "launchd -> Early boot complete (40.9 s) -> SpringBoard[27] (42 s), backboardd Metal opens=4.",
+  "touch=4/6088 reports (CSOT pid=0x5973), WiFi st=10 bss=33, audio st=60 amps=0xf.",
+  "UI absent: display ok=0, SWAP calls=0, CLIENT calls=5 pid=90 status=0 (UI opens the framebuffer but never swaps); native_legacy_stage=10/pm_stage=4 - the legacy display path is an offline instrument (no desktop claim).",
+]

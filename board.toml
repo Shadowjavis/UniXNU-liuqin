@@ -5,18 +5,18 @@ name = "liuqin"
 soc = "SM8475"
 soc_source = "sm8475"
 os_profile = "ipados-17.7.11-21H461"
-description = "Xiaomi Pad 6 Pro (liuqin, SM8475, 12GB/512GB) - iPadOS 17.7.11"
+description = "Xiaomi Pad 6 Pro (liuqin, SM8475, 12GB/256GB, CSOT panel) - iPadOS 17.7.11"
 # Maps device package/ to tree/kits/sheng.
 kit = "sheng"
 
 [userdata]
-# Measured on this 12GB + 512GB Xiaomi Pad 6 Pro (liuqin) via fastboot getvar all (2026-11-24):
+# Measured on this 12GB + 256GB Xiaomi Pad 6 Pro (liuqin, CSOT panel) via fastboot:
 #   logical-block-size = 0x1000 (4096 bytes)
-#   partition-size:userdata = 0x73D3DFB000 bytes (463.31 GiB = 0x73D3DFB 4 KiB sectors)
+#   partition-size:userdata = 0x383DDFB000 bytes (225.09 GiB = 0x383DDFB 4 KiB sectors)
 # Standard liuqin LUN 0 GPT places userdata (sda35) at first_lba = 0x2A1600 (2758144):
-#   last_lba = 0x2A1600 + 0x73D3DFB - 1 = 0x76753FA (124212218)
+#   last_lba = 0x2A1600 + 0x383DDFB - 1 = 0x3ADCFFA (61702138)
 first_lba = 2758144
-last_lba = 124212218
+last_lba = 61702138
 lba_bytes = 4096
 
 [components]
@@ -165,7 +165,7 @@ kernel_args = [
   "offline-hid-home=1",
   "touch=4",
   "touch-hid=1",
-  "touch-fw=1",
+  "touch-fw=0",  # CSOT m81_42_02_0b (Tianma would be 1)
   "buttons=1",
   "backlight=1",
   "cpufreq=4",
